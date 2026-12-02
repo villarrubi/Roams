@@ -19,3 +19,9 @@ Se agruparon las tareas pendientes en cuatro fases.
 3. **Frontend e integración.** Construir el dashboard y conectar el buscador con la API, incluidos los estados de carga, error y búsqueda sin resultados. Mostrar los datos y el historial de cada cliente en tarjetas adaptables a móvil y escritorio. Construir un simulador que permita ajustar los usuarios activos, el almacenamiento contratado y las llamadas estimadas a la API, y ver la proyección mensual en tiempo real. Integrar una API pública de tipos de cambio con base en EUR y un selector de divisa.
 
 4. **Pruebas y entrega.** Preparar pruebas unitarias, de integración entre la API y SQLite, de interfaz y de extremo a extremo. Entre los casos de facturación, comprobar que al pasar de 50 a 51 usuarios la base mensual pasa de 420 € a 425 € antes de impuestos. Preparar el README y verificar que se puede arrancar el proyecto siguiendo sus instrucciones.
+
+## 2 de diciembre de 2026 · Estilo de código y organización
+
+Se acordó reunir en una guía de raíz las convenciones que usarán colaboradores y agentes al escribir y revisar código. La guía recoge el criterio del equipo sobre comentarios técnicos en español, nombres, depuración, formato y comprobaciones de calidad. La elección del formateador y del linter dependerá de los lenguajes elegidos. [Convenciones de desarrollo](../AGENTS.md)
+
+El cálculo de precios quedará aislado de HTTP y de SQLite para poder reproducir un presupuesto con sus entradas y comprobar cada importe sin arrancar servicios. En el frontend se agrupará el código por funcionalidad para poder localizar en un mismo lugar los cambios del alta, del buscador o del simulador.
