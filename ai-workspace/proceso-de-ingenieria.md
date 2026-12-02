@@ -22,6 +22,6 @@ Se agruparon las tareas pendientes en cuatro fases.
 
 ## 2 de diciembre de 2026 · Estilo de código y organización
 
-Se acordó reunir en una guía de raíz las convenciones que usarán colaboradores y agentes al escribir y revisar código. La guía recoge el criterio del equipo sobre comentarios técnicos en español, nombres, depuración, formato y comprobaciones de calidad. La elección del formateador y del linter dependerá de los lenguajes elegidos. [Convenciones de desarrollo](../AGENTS.md)
+Se acordó reunir en una guía de raíz las convenciones que se usará con los agentes al escribir y revisar código. La guía recoge el criterio sobre comentarios técnicos en español, nombres, depuración, formato y comprobaciones de calidad. La elección del formateador y del linter dependerá de los lenguajes elegidos. [Convenciones de desarrollo](../AGENTS.md)
 
 El cálculo de precios quedará aislado de HTTP y de SQLite para poder reproducir un presupuesto con sus entradas y comprobar cada importe sin arrancar servicios. En el frontend se agrupará el código por funcionalidad para poder localizar en un mismo lugar los cambios del alta, del buscador o del simulador.
