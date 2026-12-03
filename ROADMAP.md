@@ -14,10 +14,10 @@ Las cuatro fases siguen el orden del [registro de ingeniería](ai-workspace/proc
 
 - [x] Implementar y probar el cálculo mensual de forma aislada. Para 0, 1, 10, 11, 15, 50 y 51 usuarios, comprobar bases de 0, 10, 100, 108, 140, 420 y 425 € respectivamente. Aplicar el impuesto del país sobre la base completa.
 - [x] Implementar la normalización y validación fiscal por país. En España, comprobar el carácter de control mediante el algoritmo correspondiente al DNI o al tipo de NIF, incluido el de entidad.
-- [ ] Crear `customers` y `simulations` desde una SQLite vacía, con clave foránea obligatoria. Guardar juntos cliente asociado, fecha, consumo, tipo impositivo e importes en céntimos de euro.
-- [ ] Implementar `POST /customers` con los cinco campos de alta y `POST /simulations` con cálculo en el servidor. Validar que el cliente existe, que usuarios y llamadas son enteros y que los tres consumos son no negativos.
-- [ ] Implementar `GET /customers?q=…` para la búsqueda parcial por nombre o exacta por identificador normalizado y `GET /customers/{id}` para la ficha, el tipo impositivo vigente y el historial en orden de fecha descendente.
-- [ ] **Cierre de fase.** Probar los cuatro contratos contra SQLite. Las altas y simulaciones válidas devuelven `201`. Un JSON ilegible devuelve `400`, un cliente inexistente `404` y un campo inválido o un país sin impuesto configurado `422`. Comprobar que los rechazos conservan los registros previos y que el historial recupera los importes originales tras reiniciar.
+- [x] Crear `customers` y `simulations` desde una SQLite vacía, con clave foránea obligatoria. Guardar juntos cliente asociado, fecha, consumo, tipo impositivo e importes en céntimos de euro.
+- [x] Implementar `POST /customers` con los cinco campos de alta y `POST /simulations` con cálculo en el servidor. Validar que el cliente existe, que usuarios y llamadas son enteros y que los tres consumos son no negativos.
+- [x] Implementar `GET /customers?q=…` para la búsqueda parcial por nombre o exacta por identificador normalizado y `GET /customers/{id}` para la ficha, el tipo impositivo vigente y el historial en orden de fecha descendente.
+- [x] **Cierre de fase.** Probar los cuatro contratos contra SQLite. Las altas y simulaciones válidas devuelven `201`. Un JSON ilegible devuelve `400`, un cliente inexistente `404` y un campo inválido o un país sin impuesto configurado `422`. Comprobar que los rechazos conservan los registros previos y que el historial recupera los importes originales tras reiniciar.
 
 ## 3. Conectar el recorrido comercial
 

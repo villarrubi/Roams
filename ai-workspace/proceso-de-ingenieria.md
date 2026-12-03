@@ -35,3 +35,9 @@ Se eligió una aplicación web local con dos procesos. Node.js 24 aporta HTTP, S
 La implementación se repartió en tres piezas con un contrato común: dominio, API y frontend. Al dominio se le pidieron casos válidos y de control alterado antes de implementar cada formato. A la API se le pidió que derivase el impuesto del país y devolviese los importes efectivamente guardados. La interfaz recibió los nombres y unidades de esos campos para poder contrastar la vista previa con el historial. Las peticiones se correlacionan con un identificador generado por el servidor.
 
 Cada simulación lleva una clave foránea y conserva el consumo, el impuesto aplicado y los tres importes en céntimos. Así se puede mostrar un presupuesto histórico aunque cambie la tarifa. La conversión se hace en pantalla con la cotización disponible. Elegimos el proveedor con base EUR del enunciado porque permite consultar USD y GBP en una llamada sin credenciales.
+
+## 3 de diciembre de 2026 · Dominio y API
+
+Las siete pruebas de dominio cubrieron ambos lados de los límites de tarifa, los catálogos, el redondeo, los controles de los identificadores y los consumos inválidos. Para evitar errores binarios en empates, se multiplica la cantidad entera en céntimos por la representación decimal del tipo. Así, 100 céntimos a un cambio de 1,005 se convierten en 101.
+
+Las cuatro pruebas HTTP abrieron SQLite desde cero y recorrieron alta, búsqueda, detalle y guardado. Se comprobó que la API calcula los importes incluso cuando recibe otros en el JSON y que un rechazo conserva las filas previas. En un reinicio con el mismo archivo, una simulación francesa de 15 usuarios, 2,5 GB y 250 llamadas conservó su total de 16.800 céntimos. El historial ordena por fecha y usa el identificador para desempatar escrituras del mismo instante.
