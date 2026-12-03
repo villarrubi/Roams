@@ -3,9 +3,9 @@ import { defineConfig } from 'vite';
 
 const directory = (path) => fileURLToPath(new URL(path, import.meta.url));
 const proxy = {
-  '/api': {
+  '/api/': {
     target: process.env.API_ORIGIN || 'http://127.0.0.1:3001',
-    rewrite: (path) => path.replace(/^\/api\b/, ''),
+    rewrite: (path) => path.slice('/api'.length),
   },
 };
 

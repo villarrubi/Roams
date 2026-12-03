@@ -150,12 +150,18 @@ test('mantiene el presupuesto en EUR durante la carga, el fallo y la recuperaciÃ
   await expect(retry).toBeHidden();
 });
 
-test('el directorio permite reintentar una consulta fallida', async ({ page }) => {
-  await page.route('**/api/customers?*', (route) => route.abort(), { times: 1 });
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Error al cargar las empresas' })).toBeVisible();
-  const loaded = page.waitForResponse((r) => r.url().includes('/api/customers?') && r.ok());
-  await page.getByRole('button', { name: 'Reintentar' }).click();
-  await loaded;
-  await expect(page.getByRole('heading', { name: 'Error al cargar las empresas' })).toHaveCount(0);
-});
+test(
+  'el directorio permite reintentar una consulta fallida',
+  { tag: '@directorio' },
+  async ({ page }) => {
+    await page.route('**/api/customers?*', (route) => route.abort(), { times: 1 });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Error al cargar las empresas' })).toBeVisible();
+    const loaded = page.waitForResponse((r) => r.url().includes('/api/customers?') && r.ok());
+    await page.getByRole('button', { name: 'Reintentar' }).click();
+    await loaded;
+    await expect(page.getByRole('heading', { name: 'Error al cargar las empresas' })).toHaveCount(
+      0,
+    );
+  },
+);
