@@ -66,6 +66,7 @@ Para aplicar el formato usa `npm run format`. Para ejecutar solo las pruebas de 
 
 ## Documentación del proyecto
 
+- [Guía funcional y técnica del sistema](docs/README.md)
 - [Enunciado y criterios de evaluación](Instrucciones.txt)
 - [Especificación y casos de aceptación](ai-workspace/SPECS.md)
 - [Ruta de trabajo](ROADMAP.md)
