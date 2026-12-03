@@ -1,4 +1,3 @@
-import { COUNTRIES, PLANS } from '../shared/catalog.js';
 import { FieldError } from '../shared/errors.js';
 import { validateTaxId } from '../shared/tax-id.js';
 
@@ -23,28 +22,23 @@ function isContactEmail(email) {
   );
 }
 
-export function taxRateFor(country) {
-  const entry = COUNTRIES.find(({ code }) => code === country);
-  if (!Number.isFinite(entry?.taxRate) || entry.taxRate < 0) {
-    throw new FieldError('country', 'Selecciona un país con impuesto configurado.');
-  }
-  return entry.taxRate;
-}
-
-export function readCustomer(body) {
+export function readCustomer(body, store) {
   const companyName = requiredText(body, 'companyName');
   const country = requiredText(body, 'country').toUpperCase();
-  taxRateFor(country);
-  const taxId = validateTaxId(requiredText(body, 'taxId'), country);
+  const countryEntry = store.country(country);
+  if (!Number.isFinite(countryEntry?.taxRate) || countryEntry.taxRate < 0) {
+    throw new FieldError('country', 'Selecciona un país con impuesto configurado.');
+  }
+  const taxId = validateTaxId(requiredText(body, 'taxId'), countryEntry.taxIdScheme);
   const email = requiredText(body, 'email');
   if (!isContactEmail(email)) {
     throw new FieldError('email', 'Introduce un correo con un dominio válido.');
   }
-  const plan = requiredText(body, 'plan');
-  if (!PLANS.includes(plan)) {
+  const plan = store.plan(requiredText(body, 'plan'));
+  if (!plan) {
     throw new FieldError('plan', 'Selecciona uno de los planes disponibles.');
   }
-  return { companyName, country, taxId, email, plan };
+  return { companyName, country, taxId, email, plan: plan.name, planId: plan.id };
 }
 
 export function readConsumption(body) {
@@ -57,5 +51,26 @@ export function readConsumption(body) {
       throw new FieldError(field, 'Introduce una cantidad numérica.');
     }
   }
-  return { customerId, activeUsers, storageGb, apiCalls };
+  const expectedQuote = body.expectedQuote;
+  if (expectedQuote !== undefined) {
+    if (!expectedQuote || typeof expectedQuote !== 'object' || Array.isArray(expectedQuote)) {
+      throw new FieldError(
+        'expectedQuote',
+        'Envía la base y el tipo impositivo de la vista previa.',
+      );
+    }
+    if (!Number.isSafeInteger(expectedQuote.baseCents) || expectedQuote.baseCents < 0) {
+      throw new FieldError(
+        'expectedQuote.baseCents',
+        'Introduce la base prevista en céntimos enteros no negativos.',
+      );
+    }
+    if (!Number.isFinite(expectedQuote.taxRate) || expectedQuote.taxRate < 0) {
+      throw new FieldError(
+        'expectedQuote.taxRate',
+        'Introduce el tipo impositivo previsto como fracción no negativa.',
+      );
+    }
+  }
+  return { customerId, activeUsers, storageGb, apiCalls, expectedQuote };
 }

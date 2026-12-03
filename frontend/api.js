@@ -15,6 +15,7 @@ export async function request(path, { body, signal } = {}) {
   if (!response.ok || data === null) {
     const errors = Array.isArray(data?.errors) ? data.errors : [];
     const error = new Error(errors[0]?.message || 'La API no pudo completar la operación.');
+    error.status = response.status;
     error.errors = errors;
     throw error;
   }

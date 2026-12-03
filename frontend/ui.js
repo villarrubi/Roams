@@ -1,5 +1,3 @@
-import { COUNTRIES } from '../shared/catalog.js';
-
 export function escapeHtml(value) {
   return String(value)
     .replaceAll('&', '&amp;')
@@ -7,10 +5,6 @@ export function escapeHtml(value) {
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
-}
-
-export function countryName(code) {
-  return COUNTRIES.find((country) => country.code === code)?.name ?? code;
 }
 
 export const back = '<a class="back" href="#/clientes">Directorio de clientes</a>';

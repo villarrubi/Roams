@@ -2,5 +2,9 @@
   "printWidth": 100,
   "singleQuote": true,
   "trailingComma": "all",
-  "endOfLine": "lf"
+  "endOfLine": "lf",
+  "plugins": ["prettier-plugin-sql"],
+  "language": "sqlite",
+  "expressionWidth": 100,
+  "overrides": [{ "files": "*.md", "options": { "embeddedLanguageFormatting": "off" } }]
 }

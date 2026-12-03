@@ -428,8 +428,16 @@ input::placeholder {
   color: #c3d6d0;
   margin-top: 0.55rem;
 }
+.tariff {
+  margin-top: 1.4rem;
+  overflow-wrap: anywhere;
+}
+.tariff p {
+  color: #c3d6d0;
+  margin: 0.3rem 0 0.8rem;
+}
 .tiers {
-  margin: 1.25rem 0 0;
+  margin: 0;
 }
 .tiers > div,
 .breakdown > div {
@@ -708,9 +716,6 @@ input[type='range'] {
   .company-info dl {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .company-info dl > div:last-child {
-    grid-column: 1/-1;
   }
   .history-amounts {
     justify-content: space-between;

@@ -3,10 +3,10 @@ import { FieldError } from './errors.js';
 const personalLetters = 'TRWAGMYFPDXBNJZSQVHLCKE';
 const entityLetters = 'JABCDEFGHI';
 
-export function normalizeTaxId(taxId, country) {
+export function normalizeTaxId(taxId, scheme) {
   if (typeof taxId !== 'string') return '';
   const compact = taxId.replace(/[\s.-]/g, '').replace(/[a-z]/g, (letter) => letter.toUpperCase());
-  if (country === 'ES') {
+  if (scheme === 'ES_NIF') {
     return compact.replace(/^ES/, '').replace(/^X0(?=\d{7}[A-Z]$)/, 'X');
   }
   return compact;
@@ -40,21 +40,25 @@ function spanishControl(taxId) {
   throw new FieldError('taxId', 'Introduce un DNI, NIE o NIF español con su carácter de control.');
 }
 
-export function validateTaxId(taxId, country) {
-  const normalized = normalizeTaxId(taxId, country);
-  if (country === 'ES') {
+export function validateTaxId(taxId, scheme) {
+  const normalized = normalizeTaxId(taxId, scheme);
+  if (scheme === 'ES_NIF') {
     if (spanishControl(normalized) !== normalized.at(-1)) {
       throw new FieldError('taxId', 'Revisa el carácter de control del identificador fiscal.');
     }
-  } else if (country === 'FR') {
+  } else if (scheme === 'FR_SIREN') {
     if (!/^\d{9}$/.test(normalized)) {
       throw new FieldError('taxId', 'Introduce las nueve cifras del SIREN.');
     }
     if (luhnSum(normalized, 1) % 10 !== 0) {
       throw new FieldError('taxId', 'Revisa el dígito de control del SIREN.');
     }
+  } else if (scheme === 'ALPHANUMERIC') {
+    if (!/^[A-Z0-9]+$/.test(normalized)) {
+      throw new FieldError('taxId', 'Introduce un identificador fiscal con letras o cifras.');
+    }
   } else {
-    throw new FieldError('country', 'Elige un país admitido.');
+    throw new FieldError('country', 'El país requiere un método de validación fiscal compatible.');
   }
   return normalized;
 }

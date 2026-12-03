@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { calculateInvoice } from '../shared/billing.js';
 import { FieldError } from '../shared/errors.js';
-import { readConsumption, readCustomer, taxRateFor } from './validation.js';
+import { readConsumption, readCustomer } from './validation.js';
 
 class HttpError extends Error {
   constructor(status, field, message) {
@@ -35,10 +35,11 @@ async function readJson(request) {
   return body;
 }
 
-function findCustomer(store, id) {
-  const customer = Number.isSafeInteger(id) && id > 0 && store.getCustomer(id);
-  if (!customer) throw new HttpError(404, 'customerId', 'El cliente no existe.');
-  return customer;
+function customerWithPricing(store, id) {
+  const record = Number.isSafeInteger(id) && id > 0 && store.getCustomer(id);
+  if (!record) throw new HttpError(404, 'customerId', 'El cliente no existe.');
+  const { tariffId, ...customer } = record;
+  return { ...customer, pricingTiers: store.pricingTiers(tariffId) };
 }
 
 function sendJson(response, status, value) {
@@ -59,29 +60,45 @@ export function createApi(store, log = console.info) {
     );
     try {
       const url = URL.parse(request.url, 'http://localhost');
-      if (request.method === 'POST' && url?.pathname === '/customers') {
+      if (request.method === 'GET' && url?.pathname === '/catalog') {
+        operation = 'consultar_catalogo';
+        sendJson(response, 200, store.read(store.catalog));
+      } else if (request.method === 'POST' && url?.pathname === '/customers') {
         operation = 'crear_cliente';
-        const customer = readCustomer(await readJson(request));
-        sendJson(response, 201, store.addCustomer(customer));
+        const body = await readJson(request);
+        const customer = store.write(() => store.addCustomer(readCustomer(body, store)));
+        sendJson(response, 201, customer);
       } else if (request.method === 'GET' && url?.pathname === '/customers') {
         operation = 'buscar_clientes';
         const query = url.searchParams.get('q')?.trim() ?? '';
         sendJson(response, 200, store.search(query));
       } else if (request.method === 'GET' && /^\/customers\/\d+$/.test(url?.pathname)) {
         operation = 'consultar_cliente';
-        const customer = findCustomer(store, Number(url.pathname.slice('/customers/'.length)));
-        sendJson(response, 200, {
-          ...customer,
-          taxRate: taxRateFor(customer.country),
-          simulations: store.history(customer.id),
+        const id = Number(url.pathname.slice('/customers/'.length));
+        const detail = store.read(() => {
+          const customer = customerWithPricing(store, id);
+          return { ...customer, simulations: store.history(customer.id) };
         });
+        sendJson(response, 200, detail);
       } else if (request.method === 'POST' && url?.pathname === '/simulations') {
         operation = 'guardar_simulacion';
-        const consumption = readConsumption(await readJson(request));
-        const customer = findCustomer(store, consumption.customerId);
-        const taxRate = taxRateFor(customer.country);
-        const invoice = calculateInvoice(consumption, taxRate);
-        sendJson(response, 201, store.addSimulation(customer.id, consumption, taxRate, invoice));
+        const { expectedQuote, ...consumption } = readConsumption(await readJson(request));
+        const saved = store.write(() => {
+          const { taxRate, pricingTiers } = customerWithPricing(store, consumption.customerId);
+          const invoice = calculateInvoice(consumption, taxRate, pricingTiers);
+          if (
+            expectedQuote &&
+            (expectedQuote.baseCents !== invoice.baseCents || expectedQuote.taxRate !== taxRate)
+          ) {
+            throw new HttpError(
+              409,
+              'pricing',
+              'La tarifa o el impuesto han cambiado. Revisa el presupuesto antes de guardar.',
+            );
+          }
+          return store.addSimulation(consumption, taxRate, invoice);
+        });
+        sendJson(response, 201, saved);
       } else {
         throw new HttpError(404, 'path', 'La ruta solicitada no existe.');
       }

@@ -16,19 +16,44 @@ function requireSafeAmount(cents, field) {
   return cents;
 }
 
-function roundedProduct(cents, rate) {
+function roundedProduct(cents, rate, decimalShift = 0) {
   // La representación decimal evita que un empate entre céntimos dependa del redondeo binario.
   const [mantissa, exponent = '0'] = rate.toString().toLowerCase().split('e');
   const [whole, fraction = ''] = mantissa.split('.');
   const numerator = BigInt(cents) * BigInt(whole + fraction);
-  const scale = fraction.length - Number(exponent);
+  const scale = fraction.length - Number(exponent) - decimalShift;
   if (scale <= 0) return Number(numerator * 10n ** BigInt(-scale));
 
   const denominator = 10n ** BigInt(scale);
   return Number((numerator + denominator / 2n) / denominator);
 }
 
-export function calculateInvoice(usage, taxRate) {
+function tieredBaseCents(activeUsers, tiers) {
+  if (!Array.isArray(tiers) || tiers[0]?.fromUser !== 1) {
+    throw new FieldError('pricing', 'La tarifa debe empezar en el primer usuario.');
+  }
+  let baseCents = 0;
+  let previousStart = 0;
+  for (const [index, tier] of tiers.entries()) {
+    const { fromUser, unitCents } = tier ?? {};
+    if (
+      !Number.isSafeInteger(fromUser) ||
+      fromUser <= previousStart ||
+      !Number.isSafeInteger(unitCents) ||
+      unitCents < 0
+    ) {
+      throw new FieldError('pricing', 'Revisa los límites y los precios de los tramos.');
+    }
+    const nextStart = tiers[index + 1]?.fromUser ?? Infinity;
+    const lastUser = Math.min(activeUsers, nextStart - 1);
+    const usersInTier = Math.max(lastUser - fromUser + 1, 0);
+    baseCents += usersInTier * unitCents;
+    previousStart = fromUser;
+  }
+  return requireSafeAmount(baseCents, 'activeUsers');
+}
+
+export function calculateInvoice(usage, taxRate, tiers) {
   const { activeUsers, storageGb, apiCalls } = usage ?? {};
   requireCount(activeUsers, 'activeUsers');
   requireCount(apiCalls, 'apiCalls');
@@ -39,22 +64,19 @@ export function calculateInvoice(usage, taxRate) {
     throw new FieldError('taxRate', 'Introduce un tipo impositivo finito mayor o igual que cero.');
   }
 
-  const firstTierCents = Math.min(activeUsers, 10) * 1000;
-  const secondTierCents = Math.min(Math.max(activeUsers - 10, 0), 40) * 800;
-  const thirdTierCents = Math.max(activeUsers - 50, 0) * 500;
-  const baseCents = requireSafeAmount(
-    firstTierCents + secondTierCents + thirdTierCents,
-    'activeUsers',
-  );
+  const baseCents = tieredBaseCents(activeUsers, tiers);
   const taxCents = roundedProduct(baseCents, taxRate);
   const totalCents = requireSafeAmount(baseCents + taxCents, 'activeUsers');
   return { baseCents, taxCents, totalCents };
 }
 
-export function convertCents(eurCents, rate) {
+export function convertCents(eurCents, rate, minorUnits = 2) {
   requireCount(eurCents, 'eurCents');
   if (!Number.isFinite(rate) || rate <= 0) {
     throw new FieldError('rate', 'La cotización debe ser un número finito mayor que cero.');
   }
-  return requireSafeAmount(roundedProduct(eurCents, rate), 'rate');
+  if (!Number.isInteger(minorUnits) || minorUnits < 0 || minorUnits > 4) {
+    throw new FieldError('currency', 'Revisa los decimales configurados para la moneda.');
+  }
+  return requireSafeAmount(roundedProduct(eurCents, rate, minorUnits - 2), 'rate');
 }

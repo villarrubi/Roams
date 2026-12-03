@@ -2,6 +2,8 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { normalizeTaxId } from '../shared/tax-id.js';
+import { readCatalog, readPricingTiers } from './catalog.js';
+import { initializeDatabase, inTransaction } from './database.js';
 
 function foldName(name) {
   return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -11,86 +13,76 @@ export function openStore(filename) {
   if (filename !== ':memory:') mkdirSync(dirname(filename), { recursive: true });
   const db = new DatabaseSync(filename);
   try {
-    db.exec(`
-      PRAGMA foreign_keys = ON;
-      PRAGMA busy_timeout = 5000;
-      BEGIN;
-      CREATE TABLE IF NOT EXISTS customers (
-        id INTEGER PRIMARY KEY,
-        companyName TEXT NOT NULL,
-        taxId TEXT NOT NULL,
-        email TEXT NOT NULL,
-        country TEXT NOT NULL,
-        plan TEXT NOT NULL
-      ) STRICT;
-      CREATE TABLE IF NOT EXISTS simulations (
-        id INTEGER PRIMARY KEY,
-        customerId INTEGER NOT NULL REFERENCES customers(id),
-        createdAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-        activeUsers INTEGER NOT NULL CHECK (activeUsers >= 0),
-        storageGb REAL NOT NULL CHECK (storageGb >= 0),
-        apiCalls INTEGER NOT NULL CHECK (apiCalls >= 0),
-        taxRate REAL NOT NULL CHECK (taxRate >= 0),
-        baseCents INTEGER NOT NULL CHECK (baseCents >= 0),
-        taxCents INTEGER NOT NULL CHECK (taxCents >= 0),
-        totalCents INTEGER NOT NULL CHECK (totalCents = baseCents + taxCents)
-      ) STRICT;
-      CREATE INDEX IF NOT EXISTS simulations_customer_history
-        ON simulations (customerId, createdAt DESC, id DESC);
-      COMMIT;
-    `);
+    initializeDatabase(db);
     db.function('fold_name', { deterministic: true }, foldName);
-    db.function('normalize_tax_id', { deterministic: true }, (query, country) =>
-      normalizeTaxId(query, country),
-    );
+    db.function('normalize_tax_id', { deterministic: true }, normalizeTaxId);
 
-    const addCustomer = db.prepare(`
-      INSERT INTO customers (companyName, taxId, email, country, plan)
-      VALUES (?, ?, ?, ?, ?) RETURNING *
-    `);
+    const customerFields = `
+      c.id, c.companyName, c.taxId, c.email, c.countryCode AS country, p.name AS plan`;
+    const customerTables = `
+      FROM customers c JOIN plans p ON p.id = c.planId
+      JOIN countries co ON co.code = c.countryCode`;
     const search = db.prepare(`
-      SELECT * FROM customers
-      WHERE instr(fold_name(companyName), fold_name(?)) > 0
-         OR taxId = normalize_tax_id(?, country)
-      ORDER BY fold_name(companyName), id
+      SELECT ${customerFields} ${customerTables}
+      WHERE instr(fold_name(c.companyName), fold_name(?)) > 0
+         OR c.taxId = normalize_tax_id(?, co.taxIdScheme)
+      ORDER BY fold_name(c.companyName), c.id
     `);
-    const getCustomer = db.prepare('SELECT * FROM customers WHERE id = ?');
+    const getCustomer = db.prepare(`
+      SELECT ${customerFields}, co.taxRate, p.tariffId ${customerTables} WHERE c.id = ?
+    `);
+    const getCountry = db.prepare(
+      'SELECT code, taxRate, taxIdScheme FROM countries WHERE code = ?',
+    );
+    const getPlan = db.prepare('SELECT id, name FROM plans WHERE name = ?');
+    const addCustomer = db.prepare(`
+      INSERT INTO customers (companyName, taxId, email, countryCode, planId)
+      VALUES (?, ?, ?, ?, ?) RETURNING id
+    `);
+    const simulationFields = `
+      SELECT s.id, s.customerId, s.createdAt, s.activeUsers, s.storageGb, s.apiCalls, s.taxRate,
+             base.amountCents AS baseCents, tax.amountCents AS taxCents,
+             base.amountCents + tax.amountCents AS totalCents
+      FROM simulations s
+      JOIN simulation_amounts base ON base.simulationId = s.id AND base.kind = 'base'
+      JOIN simulation_amounts tax ON tax.simulationId = s.id AND tax.kind = 'tax'`;
     const history = db.prepare(`
-      SELECT * FROM simulations WHERE customerId = ? ORDER BY createdAt DESC, id DESC
+      ${simulationFields} WHERE s.customerId = ? ORDER BY s.createdAt DESC, s.id DESC
     `);
+    const getSimulation = db.prepare(`${simulationFields} WHERE s.id = ?`);
     const addSimulation = db.prepare(`
-      INSERT INTO simulations (customerId, activeUsers, storageGb, apiCalls, taxRate, baseCents, taxCents, totalCents)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *
+      INSERT INTO simulations (customerId, activeUsers, storageGb, apiCalls, taxRate)
+      VALUES (?, ?, ?, ?, ?) RETURNING id
+    `);
+    const addAmounts = db.prepare(`
+      INSERT INTO simulation_amounts (simulationId, kind, amountCents)
+      VALUES (?, 'base', ?), (?, 'tax', ?)
     `);
 
     return {
-      addCustomer({ companyName, taxId, email, country, plan }) {
-        return addCustomer.get(companyName, taxId, email, country, plan);
+      read(operation) {
+        return inTransaction(db, 'BEGIN', operation);
       },
-      search(query) {
-        return search.all(query, query);
+      write(operation) {
+        return inTransaction(db, 'BEGIN IMMEDIATE', operation);
       },
-      getCustomer(id) {
-        return getCustomer.get(id);
+      catalog: () => readCatalog(db),
+      pricingTiers: (tariffId) => readPricingTiers(db, tariffId),
+      country: (code) => getCountry.get(code),
+      plan: (name) => getPlan.get(name),
+      addCustomer({ companyName, taxId, email, country, plan, planId }) {
+        const { id } = addCustomer.get(companyName, taxId, email, country, planId);
+        return { id, companyName, taxId, email, country, plan };
       },
-      history(customerId) {
-        return history.all(customerId);
+      search: (query) => search.all(query, query),
+      getCustomer: (id) => getCustomer.get(id),
+      history: (customerId) => history.all(customerId),
+      addSimulation({ customerId, activeUsers, storageGb, apiCalls }, taxRate, invoice) {
+        const { id } = addSimulation.get(customerId, activeUsers, storageGb, apiCalls, taxRate);
+        addAmounts.run(id, invoice.baseCents, id, invoice.taxCents);
+        return getSimulation.get(id);
       },
-      addSimulation(customerId, { activeUsers, storageGb, apiCalls }, taxRate, invoice) {
-        return addSimulation.get(
-          customerId,
-          activeUsers,
-          storageGb,
-          apiCalls,
-          taxRate,
-          invoice.baseCents,
-          invoice.taxCents,
-          invoice.totalCents,
-        );
-      },
-      close() {
-        db.close();
-      },
+      close: () => db.close(),
     };
   } catch (error) {
     db.close();

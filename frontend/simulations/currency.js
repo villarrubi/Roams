@@ -1,28 +1,40 @@
 import { convertCents } from '../../shared/billing.js';
 
-export const CURRENCIES = ['EUR', 'USD', 'GBP'];
-const formats = new Map(
-  CURRENCIES.map((code) => [
-    code,
-    new Intl.NumberFormat('es-ES', { style: 'currency', currency: code }),
-  ]),
-);
+const formats = new WeakMap();
 let cached;
 
 export function formatMoney(eurCents, currency, rate) {
-  let cents;
+  const { code, minorUnits } = currency;
+  let amount;
   try {
-    cents = currency === 'EUR' ? eurCents : convertCents(eurCents, rate);
+    amount = code === 'EUR' ? eurCents : convertCents(eurCents, rate, minorUnits);
   } catch (error) {
-    if (error.field === 'rate') return `Fuera de rango en ${currency}`;
+    if (error.field === 'rate') return `Fuera de rango en ${code}`;
     throw error;
   }
-  const digits = String(cents).padStart(3, '0');
-  return formats.get(currency).format(`${digits.slice(0, -2)}.${digits.slice(-2)}`);
+  if (!formats.has(currency)) {
+    formats.set(
+      currency,
+      new Intl.NumberFormat('es-ES', {
+        style: 'currency',
+        currency: code,
+        minimumFractionDigits: minorUnits,
+        maximumFractionDigits: minorUnits,
+      }),
+    );
+  }
+  const digits = String(amount).padStart(minorUnits + 1, '0');
+  const decimal = minorUnits
+    ? `${digits.slice(0, -minorUnits)}.${digits.slice(-minorUnits)}`
+    : digits;
+  return formats.get(currency).format(decimal);
 }
 
-export async function getRates(signal) {
-  if (cached && Date.now() < cached.expiresAt) return cached.rates;
+export async function getRates(currencies, signal) {
+  const foreign = currencies.filter(({ code }) => code !== 'EUR');
+  if (!foreign.length) return { EUR: 1 };
+  if (cached && Date.now() < cached.expiresAt && foreign.every(({ code }) => cached.rates[code]))
+    return cached.rates;
   const response = await fetch('https://open.er-api.com/v6/latest/EUR', {
     signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
   });
@@ -32,12 +44,12 @@ export async function getRates(signal) {
     throw new Error('Cambio no disponible');
   }
   const rates = { EUR: 1 };
-  for (const code of ['USD', 'GBP']) {
+  for (const { code } of foreign) {
     const rate = data.rates?.[code];
     if (Number.isFinite(rate) && rate > 0) rates[code] = rate;
   }
   const expiresAt = data.time_next_update_unix * 1000;
-  if (CURRENCIES.every((code) => rates[code]) && Number.isFinite(expiresAt)) {
+  if (foreign.every(({ code }) => rates[code]) && Number.isFinite(expiresAt)) {
     cached = { rates, expiresAt };
   }
   return rates;

@@ -133,7 +133,8 @@ test('mantiene el presupuesto en EUR durante la carga, el fallo y la recuperaci�
   await expect(page.getByText('Cargando tipos de cambio…')).toBeVisible();
   await expect(page.locator('#total')).toHaveText('169,40 €');
   release();
-  await expect(page.getByText('Cambio no disponible para USD y GBP.')).toBeVisible();
+  await expect(page.locator('[data-rates-status]')).toContainText('USD');
+  await expect(page.locator('[data-rates-status]')).toContainText('GBP');
   await page.locator('[name=activeUsers]').fill('-1');
   await expect(page.locator('#total')).toHaveText('—');
   await page.locator('[name=activeUsers]').fill('15');
@@ -165,3 +166,177 @@ test(
     );
   },
 );
+
+test('el catálogo configura los planes, sus tramos, los países y las unidades monetarias', async ({
+  page,
+}) => {
+  const tiers = [
+    { fromUser: 1, unitCents: 777 },
+    { fromUser: 3, unitCents: 480 },
+  ];
+  const catalog = {
+    countries: [
+      {
+        code: 'JP',
+        name: 'Japón',
+        currencyCode: 'JPY',
+        taxRate: 0.1,
+        taxIdScheme: 'ALPHANUMERIC',
+        taxIdHint: 'Introduce el identificador de registro japonés.',
+      },
+    ],
+    currencies: [
+      { code: 'EUR', name: 'Euro', minorUnits: 2 },
+      { code: 'JPY', name: 'Yen', minorUnits: 0 },
+    ],
+    plans: [
+      { id: 1, name: 'Equipo', tariffId: 8 },
+      { id: 2, name: 'Equipo Plus', tariffId: 8 },
+    ],
+    tariffs: [{ id: 8, name: 'Tarifa compartida', tiers }],
+  };
+  const company = {
+    id: 98,
+    companyName: 'Clínica del Este',
+    taxId: 'JP98',
+    email: 'ventas@example.test',
+    country: 'JP',
+    plan: 'Equipo Plus',
+  };
+  const detail = {
+    ...company,
+    pricingTiers: tiers,
+    taxRate: 0.1,
+    simulations: [
+      {
+        id: 5,
+        customerId: 98,
+        createdAt: '2026-01-05T12:00:00.000Z',
+        activeUsers: 1,
+        storageGb: 0,
+        apiCalls: 0,
+        baseCents: 1000,
+        taxRate: 0.1,
+        taxCents: 100,
+        totalCents: 1100,
+      },
+    ],
+  };
+  await page.route('**/api/catalog', (route) => route.fulfill({ json: catalog }));
+  await page.route('**/api/catalog', (route) => route.abort(), { times: 1 });
+  await page.route('**/api/customers', (route) => route.fulfill({ status: 201, json: company }));
+  await page.route('**/api/customers/98', (route) => route.fulfill({ json: detail }));
+  await page.route(exchangeUrl, (route) => route.fulfill({ json: quotes({ JPY: 10 }) }));
+
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'No se pudo cargar el catálogo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(page.getByRole('heading', { name: 'Tarifa compartida' })).toHaveCount(1);
+  const tariffs = page.getByRole('complementary', { name: 'Tarifas mensuales' });
+  await expect(tariffs).toContainText('Equipo · Equipo Plus');
+  await expect(tariffs).toContainText('Usuarios 1–2');
+  await expect(tariffs).toContainText('7,77 €');
+  await expect(tariffs).toContainText('Desde el usuario 3');
+  await expect(tariffs).toContainText('4,80 €');
+  await page.getByRole('link', { name: 'Nueva empresa' }).click();
+  await expect(page.locator('[name=country] option')).toHaveText('Japón');
+  await expect(page.locator('#taxId-hint')).toHaveText(catalog.countries[0].taxIdHint);
+  await expect(page.locator('[name=plan] option')).toHaveText(['Equipo', 'Equipo Plus']);
+  await page.locator('[name=companyName]').fill(company.companyName);
+  await page.locator('[name=taxId]').fill(company.taxId);
+  await page.locator('[name=email]').fill(company.email);
+  await page.locator('[name=plan]').selectOption(company.plan);
+  const submitted = page.waitForRequest(
+    (r) => r.method() === 'POST' && r.url().endsWith('/api/customers'),
+  );
+  await page.getByRole('button', { name: 'Registrar empresa' }).click();
+  expect((await submitted).postDataJSON()).toMatchObject({ country: 'JP', plan: 'Equipo Plus' });
+  await expect(page.getByRole('region', { name: 'Datos de la empresa' })).toContainText(
+    'Yen (JPY)',
+  );
+  await page.locator('[name=activeUsers]').fill('3');
+  await expect(page.locator('#base')).toHaveText('20,34 €');
+  await expect(page.locator('#total')).toHaveText('22,37 €');
+  await page.locator('[name=currency]').selectOption('JPY');
+  const yen = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'JPY' });
+  await expect(page.locator('#total')).toHaveText(yen.format(224));
+  await expect(page.getByRole('region', { name: 'Historial de simulaciones' })).toContainText(
+    yen.format(110),
+  );
+  tiers[0].unitCents = 355;
+  await page.getByRole('link', { name: 'Directorio de clientes' }).click();
+  await expect(tariffs).toContainText('3,55 €');
+});
+
+test('una tarifa modificada exige revisar el importe antes de guardar', async ({ page }) => {
+  const customer = {
+    id: 64,
+    companyName: 'Prueba de actualización',
+    country: 'FR',
+    plan: 'Esencial',
+    taxId: '422260208',
+    email: 'ventas@example.test',
+    simulations: [],
+    taxRate: 0.2,
+    pricingTiers: [{ fromUser: 1, unitCents: 500 }],
+  };
+  let visits = 0;
+  await page.route('**/api/customers/64', (route) => {
+    visits++;
+    if (visits === 2) return route.abort();
+    if (visits > 2) {
+      customer.taxRate = 0.1;
+      customer.pricingTiers[0].unitCents = 600;
+    }
+    return route.fulfill({ json: customer });
+  });
+  const attempts = [];
+  await page.route('**/api/simulations', (route) => {
+    const body = route.request().postDataJSON();
+    attempts.push(body.expectedQuote);
+    if (body.expectedQuote.baseCents === 1000) {
+      return route.fulfill({
+        status: 409,
+        json: { errors: [{ field: 'pricing', message: 'El presupuesto ha cambiado.' }] },
+      });
+    }
+    return route.fulfill({
+      status: 201,
+      json: {
+        ...body,
+        id: 22,
+        createdAt: '2026-01-05T12:00:00.000Z',
+        taxRate: 0.1,
+        baseCents: 1200,
+        taxCents: 120,
+        totalCents: 1320,
+      },
+    });
+  });
+  await page.route(exchangeUrl, (route) =>
+    route.fulfill({ json: quotes({ USD: 1.1, GBP: 0.85 }) }),
+  );
+  await page.goto('/#/clientes/64');
+  await page.locator('[name=activeUsers]').fill('2');
+  await page.locator('[name=storageGb]').fill('1.5');
+  await page.locator('[name=apiCalls]').fill('25');
+  await expect(page.locator('#total')).toHaveText('12,00 €');
+  const save = page.getByRole('button', { name: 'Guardar simulación' });
+  await save.click();
+  await expect(page.getByRole('alert')).toContainText('no se ha guardado la simulación');
+  await save.click();
+  await expect(page.getByRole('alert')).toContainText('Revisa el presupuesto actualizado');
+  await expect(page.locator('#total')).toHaveText('13,20 €');
+  await expect(page.locator('[name=storageGb]')).toHaveValue('1.5');
+  await expect(page.locator('[name=apiCalls]')).toHaveValue('25');
+  const history = page.getByRole('region', { name: 'Historial de simulaciones' });
+  await expect(history.getByRole('listitem')).toHaveCount(0);
+  await save.click();
+  await expect(history.getByRole('listitem')).toHaveCount(1);
+  await expect(history).toContainText('13,20 €');
+  expect(attempts).toEqual([
+    { baseCents: 1000, taxRate: 0.2 },
+    { baseCents: 1000, taxRate: 0.2 },
+    { baseCents: 1200, taxRate: 0.1 },
+  ]);
+});
