@@ -51,3 +51,9 @@ El segundo recorrido mantiene el proveedor de cambio en espera, termina la petic
 La revisión del linter detectó que el símbolo de la aplicación carecía de un título accesible. Se añadió el título y se verificó de nuevo el frontend. Se inspeccionaron las vistas a 360 y 1280 píxeles. La compilación quedó bajo la misma comprobación que los ensayos de navegador para que se prueben los archivos que se entregan.
 
 Al seguir el README en un clon limpio, el navegador recibió un 404 al cargar `/api.js`. Vite reenviaba al backend cualquier ruta que empezara por `/api`, incluido ese módulo del frontend. La compilación agrupaba los módulos y ocultaba el fallo. Se limitó el proxy al prefijo `/api/` y se añadió el recorrido del directorio contra el servidor de desarrollo a la comprobación continua.
+
+## 3 de diciembre de 2026 · Entrega
+
+Se repitió el arranque en un segundo clon de GitHub con Node.js 24.19.0. Tras `npm ci`, los comandos del README arrancaron los dos servicios y crearon SQLite. En Chromium se registró Taller Boreal, se consultó la cotización publicada y se guardó el caso de 15 usuarios. Después de detener y arrancar ambos procesos, la búsqueda por nombre y por SIREN recuperó una sola simulación con 2,5 GB, 250 llamadas y 168 € de total.
+
+En ese clon, `npm run check` pasó formato, lint, siete pruebas de dominio, cuatro de integración HTTP con SQLite, compilación y siete recorridos de navegador. Se comprobó el acceso público al repositorio de entrega. [Repositorio en GitHub](https://github.com/villarrubi/Roams)
