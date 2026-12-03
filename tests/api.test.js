@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, rmdirSync, unlinkSync } from 'node:fs';
+import { mkdtempDisposableSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -50,6 +50,7 @@ async function startApi(t, filename = ':memory:') {
     return {
       status: response.status,
       requestId: response.headers.get('x-request-id'),
+      retryAfter: response.headers.get('retry-after'),
       data: await response.json(),
     };
   }
@@ -57,16 +58,15 @@ async function startApi(t, filename = ':memory:') {
 }
 
 async function startFileApi(t) {
-  const directory = mkdtempSync(join(tmpdir(), 'roams-catalogo-'));
-  const filename = join(directory, 'test.sqlite');
+  const directory = mkdtempDisposableSync(join(tmpdir(), 'roams-catalogo-'));
+  const filename = join(directory.path, 'test.sqlite');
   const api = await startApi(t, filename);
   const db = new DatabaseSync(filename);
   db.exec('PRAGMA foreign_keys = ON');
   t.after(async () => {
     await api.close();
     db.close();
-    unlinkSync(filename);
-    rmdirSync(directory);
+    directory.remove();
   });
   return { ...api, db };
 }
@@ -196,8 +196,8 @@ test('el guardado valida los consumos y conserva la simulación anterior ante ca
 });
 
 test('una SQLite reabierta mantiene el historial, el consumo y el impuesto originales', async (t) => {
-  const directory = mkdtempSync(join(tmpdir(), 'roams-api-'));
-  const filename = join(directory, 'test.sqlite');
+  const directory = mkdtempDisposableSync(join(tmpdir(), 'roams-api-'));
+  const filename = join(directory.path, 'test.sqlite');
   let running;
   try {
     const first = await startApi(t, filename);
@@ -257,8 +257,7 @@ test('una SQLite reabierta mantiene el historial, el consumo y el impuesto origi
     }
   } finally {
     await running?.close();
-    if (existsSync(filename)) unlinkSync(filename);
-    rmdirSync(directory);
+    directory.remove();
   }
 });
 
@@ -388,6 +387,27 @@ test('un fallo al insertar un importe revierte también el consumo y permite rep
   assert.equal(db.prepare('SELECT count(*) AS n FROM simulations').get().n, 0);
   assert.equal(db.prepare('SELECT count(*) AS n FROM simulation_amounts').get().n, 0);
   db.exec('DROP TRIGGER rechazo_importe');
+  const saved = await request('/simulations', { ...usage, customerId });
+  assert.equal(saved.status, 201);
+  assert.deepEqual((await request(`/customers/${customerId}`)).data.simulations, [saved.data]);
+});
+
+test('un escritor ocupado permite leer y el guardado se puede reintentar sin dejar importes parciales', async (t) => {
+  const { db, request } = await startFileApi(t);
+  const customerId = (await request('/customers', company)).data.id;
+  db.exec('BEGIN IMMEDIATE; UPDATE tariffs SET firstUnitCents = 900 WHERE id = 1');
+  try {
+    const detail = await request(`/customers/${customerId}`);
+    assert.equal(detail.status, 200);
+    assert.deepEqual(detail.data.pricingTiers, initialPricingTiers);
+    const blocked = await request('/simulations', { ...usage, customerId });
+    assertError(blocked, 503, 'database');
+    assert.equal(blocked.retryAfter, '1');
+    assert.equal(db.prepare('SELECT count(*) AS n FROM simulations').get().n, 0);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM simulation_amounts').get().n, 0);
+  } finally {
+    db.exec('ROLLBACK');
+  }
   const saved = await request('/simulations', { ...usage, customerId });
   assert.equal(saved.status, 201);
   assert.deepEqual((await request(`/customers/${customerId}`)).data.simulations, [saved.data]);

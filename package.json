@@ -9,6 +9,7 @@
   "scripts": {
     "dev:api": "node backend/server.js",
     "dev:web": "vite",
+    "parametro": "node backend/edit-parameter.js",
     "build": "vite build",
     "preview": "vite preview",
     "format": "prettier --write .",

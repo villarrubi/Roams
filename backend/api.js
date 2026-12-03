@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { calculateInvoice } from '../shared/billing.js';
 import { FieldError } from '../shared/errors.js';
+import { isDatabaseBusy } from './database.js';
 import { readConsumption, readCustomer } from './validation.js';
 
 class HttpError extends Error {
@@ -106,6 +107,16 @@ export function createApi(store, log = console.info) {
       if (error instanceof FieldError || error instanceof HttpError) {
         sendJson(response, error instanceof FieldError ? 422 : error.status, {
           errors: [{ field: error.field, message: error.message }],
+        });
+      } else if (isDatabaseBusy(error)) {
+        response.setHeader('Retry-After', '1');
+        sendJson(response, 503, {
+          errors: [
+            {
+              field: 'database',
+              message: 'La base de datos está ocupada. Reintenta la operación.',
+            },
+          ],
         });
       } else {
         sendJson(response, 500, {

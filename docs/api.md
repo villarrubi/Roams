@@ -96,6 +96,7 @@ Opcionalmente, el cliente HTTP puede añadir `"expectedQuote": {"baseCents": 140
 | `413`  | Cuerpo mayor que 64 KiB.                                                                                           | `body`                          |
 | `422`  | El JSON tiene una forma incorrecta, falta un campo, falla una validación o el país carece de impuesto configurado. | `body` o el nombre del campo    |
 | `500`  | Fallo interno al procesar la operación.                                                                            | `server`                        |
+| `503`  | SQLite sigue ocupado. La respuesta incluye `Retry-After: 1` y permite volver a intentar la operación.              | `database`                      |
 
 Por ejemplo, enviar `422 260 209` en el alta francesa produce `422` con el siguiente cuerpo.
 

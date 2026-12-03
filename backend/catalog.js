@@ -4,6 +4,34 @@ const tiersSql = `
   SELECT tariffId, fromUser, unitCents FROM tariff_tiers
 `;
 
+const catalogTables = new Set([
+  'currencies',
+  'tax_id_schemes',
+  'countries',
+  'tariffs',
+  'tariff_tiers',
+  'plans',
+]);
+
+export function updateCatalogValue(db, table, keys, field, previousValue, nextValue) {
+  if (!catalogTables.has(table)) throw new Error('Selecciona una tabla de parametría.');
+  const columns = db.prepare('SELECT name, pk FROM pragma_table_info(?) ORDER BY pk').all(table);
+  const primaryKey = columns.filter((column) => column.pk > 0);
+  if (primaryKey.length !== keys.length) {
+    throw new Error(
+      `Indica la clave en este orden: ${primaryKey.map(({ name }) => name).join(', ')}.`,
+    );
+  }
+  if (!columns.some((column) => column.name === field && column.pk === 0)) {
+    throw new Error('Selecciona una columna editable del catálogo.');
+  }
+  const matchKey = primaryKey.map(({ name }) => `"${name}" = ?`).join(' AND ');
+  const statement = db.prepare(
+    `UPDATE "${table}" SET "${field}" = ? WHERE ${matchKey} AND "${field}" = ?`,
+  );
+  return statement.run(nextValue, ...keys, previousValue).changes === 1;
+}
+
 export function readPricingTiers(db, tariffId) {
   return db
     .prepare(

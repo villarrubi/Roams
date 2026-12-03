@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 
+const SQLITE_BUSY = 5;
+
 function sql(name) {
   return readFileSync(new URL(`./sql/${name}.sql`, import.meta.url), 'utf8');
 }
@@ -14,6 +16,11 @@ export function inTransaction(db, begin, operation) {
     if (db.isTransaction) db.exec('ROLLBACK');
     throw error;
   }
+}
+
+export function isDatabaseBusy(error) {
+  // Los códigos extendidos de SQLite conservan el código primario en el byte inferior.
+  return error?.code === 'ERR_SQLITE_ERROR' && (error.errcode & 0xff) === SQLITE_BUSY;
 }
 
 function installSchema(db) {
@@ -47,9 +54,15 @@ function installSchema(db) {
 }
 
 export function initializeDatabase(db) {
-  db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000');
+  db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA read_uncommitted = OFF');
+  const { journal_mode: mode } = db.prepare('PRAGMA journal_mode = WAL').get();
+  if (mode !== 'wal' && mode !== 'memory') throw new Error('No se pudo activar WAL en SQLite.');
+  db.exec('PRAGMA synchronous = FULL');
+  const schemaVersion = db.prepare('PRAGMA user_version');
+  if (schemaVersion.get().user_version === 1) return;
   inTransaction(db, 'BEGIN IMMEDIATE', () => {
-    const { user_version: version } = db.prepare('PRAGMA user_version').get();
+    // Otro proceso puede haber terminado la migración mientras esperábamos el bloqueo.
+    const { user_version: version } = schemaVersion.get();
     if (version === 0) installSchema(db);
     else if (version !== 1) throw new Error(`Versión del esquema SQLite no admitida: ${version}.`);
   });

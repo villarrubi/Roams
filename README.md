@@ -37,7 +37,7 @@ Para probar la compilación, mantén la API en marcha, ejecuta `npm run build` y
 3. Cambia la divisa a USD o GBP para consultar el equivalente. Con una cotización de prueba de 1,10 USD/EUR, el total es **184,80 USD**. La aplicación usa las cotizaciones que proporciona ExchangeRate-API. Si falla la consulta, indica qué divisas están afectadas y permite reintentar o guardar en EUR.
 4. Pulsa **Guardar simulación** una vez. Vuelve al directorio y busca «Boreal» o `422260208`. Al reabrir la ficha encontrarás el consumo, la fecha y el presupuesto elegidos. Puedes repetir la consulta tras reiniciar ambos servicios.
 
-El ejemplo utiliza el catálogo inicial de SQLite. Esencial y Profesional comparten la misma tarifa por usuarios, y los países configurados inicialmente son España y Francia. Cada plan referencia una tarifa y cada país identifica su moneda principal, su impuesto y el esquema de validación fiscal. Puedes dar de alta o cambiar estos datos con SQL. [Modelo en tercera forma normal](docs/base-de-datos.md) · [Guía de parametría con ejemplos](docs/parametria.md)
+El ejemplo utiliza el catálogo inicial de SQLite. Esencial y Profesional comparten la misma tarifa por usuarios, y los países configurados inicialmente son España y Francia. Cada plan referencia una tarifa y cada país identifica su moneda principal, su impuesto y el esquema de validación fiscal. Puedes dar de alta estos datos con SQL y editar un valor con `npm run parametro`, que comprueba si otro operador lo ha cambiado. [Modelo en tercera forma normal](docs/base-de-datos.md) · [Guía de parametría con ejemplos](docs/parametria.md)
 
 ## API y estructura
 

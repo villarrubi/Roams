@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { normalizeTaxId } from '../shared/tax-id.js';
-import { readCatalog, readPricingTiers } from './catalog.js';
+import { readCatalog, readPricingTiers, updateCatalogValue } from './catalog.js';
 import { initializeDatabase, inTransaction } from './database.js';
 
 function foldName(name) {
@@ -67,6 +67,8 @@ export function openStore(filename) {
         return inTransaction(db, 'BEGIN IMMEDIATE', operation);
       },
       catalog: () => readCatalog(db),
+      updateParameter: (table, keys, field, previousValue, nextValue) =>
+        updateCatalogValue(db, table, keys, field, previousValue, nextValue),
       pricingTiers: (tariffId) => readPricingTiers(db, tariffId),
       country: (code) => getCountry.get(code),
       plan: (name) => getPlan.get(name),

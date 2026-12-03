@@ -6,11 +6,21 @@ Para reproducir los ejemplos en un archivo de pruebas, arranca la API con `DB_PA
 
 ```sql
 PRAGMA foreign_keys = ON;
+PRAGMA read_uncommitted = OFF;
+PRAGMA busy_timeout = 5000;
 PRAGMA foreign_keys;
 PRAGMA user_version;
 ```
 
-En una instalación actual, las dos consultas deben devolver `1`. Ante un error al editar varias filas, ejecuta `ROLLBACK` en la conexión antes de repetir el bloque.
+En una instalación actual, `foreign_keys` y `user_version` deben devolver `1`. Ante un error al editar varias filas, ejecuta `ROLLBACK` en la conexión antes de repetir el bloque.
+
+## Editar un valor con control de concurrencia
+
+Desde la raíz del proyecto, ejecuta `npm run parametro -- tabla clave [clave2] campo valorLeído valorNuevo` con el mismo `DB_PATH` que la API. El comando admite las seis tablas de catálogo. Para `tariff_tiers`, indica primero `tariffId` y después `fromUser`. Usa punto decimal en los impuestos y comillas para textos con espacios.
+
+El comando actualiza el campo solo si la clave existe y el valor sigue siendo el que leíste. El código de salida `0` confirma el cambio. El `2` indica que la fila desapareció o el campo tiene otro valor. En ese caso, vuelve a consultarlo y decide si la edición sigue teniendo sentido. El código `1` indica un error de ejecución o un bloqueo temporal.
+
+En un cliente SQL puedes aplicar la misma comprobación incluyendo la clave completa y el valor leído en el `WHERE`. Un `UPDATE` filtrado solo por la clave puede sobrescribir el cambio de otro operador. Para una decisión que depende de varios campos o filas, abre una transacción corta con `BEGIN IMMEDIATE`, lee dentro de ella todos los valores de los que depende la decisión y confirma los cambios juntos.
 
 ## Añadir un plan con su propia tarifa
 
@@ -44,13 +54,13 @@ BEGIN IMMEDIATE;
 UPDATE tariff_tiers
 SET unitCents = 850
 WHERE tariffId = (SELECT id FROM tariffs WHERE name = 'Equipo mensual')
-  AND fromUser = 6;
+  AND fromUser = 6 AND unitCents = 900;
 
 SELECT changes() AS tramosModificados;
 COMMIT;
 ```
 
-El ejemplo debe modificar un tramo. Vuelve a abrir la ficha y prueba siete usuarios con el mismo impuesto. Ahora corresponden 79,50 € de base, 15,90 € de impuesto y 95,40 € de total. La simulación anterior conserva sus 96,60 €. Un cambio en una tarifa alcanza a todos los planes asociados. Para dar otro precio a un solo plan, crea una tarifa propia y actualiza `plans.tariffId` de ese plan.
+Si `tramosModificados` vale cero, revisa el tramo y su precio vigente. Si vale uno, vuelve a abrir la ficha y prueba siete usuarios con el mismo impuesto. Ahora corresponden 79,50 € de base, 15,90 € de impuesto y 95,40 € de total. La simulación anterior conserva sus 96,60 €. Un cambio en una tarifa alcanza a todos los planes asociados. Para dar otro precio a un solo plan, crea una tarifa propia y actualiza `plans.tariffId` de ese plan con el comando de edición.
 
 ## Añadir un país con moneda y control fiscal
 
@@ -66,11 +76,15 @@ VALUES ('JP', 'Japón', 'JPY', 0.125, 'ALPHANUMERIC');
 COMMIT;
 ```
 
-Para ensayar una revisión de ese impuesto, usa una fracción decimal. El ejemplo deja el país de pruebas al 15 %.
+Para revisar el impuesto del país de pruebas del 12,5 % al 15 %, ejecuta en la terminal:
+
+```sh
+npm run parametro -- countries JP taxRate 0.125 0.15
+```
+
+Consulta el valor guardado desde SQLite.
 
 ```sql
-UPDATE countries SET taxRate = 0.15 WHERE code = 'JP';
-
 SELECT c.code, c.name, m.code AS moneda, m.minorUnits, c.taxRate, v.code AS validador
 FROM countries AS c
 JOIN currencies AS m ON m.code = c.currencyCode

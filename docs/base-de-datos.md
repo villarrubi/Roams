@@ -61,6 +61,14 @@ El tipo aplicado y los importes históricos son hechos del presupuesto en el ins
 
 Sobre un archivo vacío, el arranque crea el esquema e inserta el catálogo inicial en una transacción. Al abrir una base de la versión anterior, con `customers` y `simulations`, la migración relaciona los clientes con sus países y planes y transfiere el consumo, las fechas, el impuesto aplicado y los importes originales. Se mantienen los identificadores de cliente y de simulación. Al confirmar la transacción, `PRAGMA user_version` vale `1`. Una referencia anterior que no se pueda resolver o un total histórico que no cuadre con su desglose cancela la migración completa. Los siguientes arranques respetan la parametría del archivo. [Migración](../backend/database.js) · [Mantenimiento de la parametría](parametria.md)
 
+## Aislamiento y concurrencia
+
+La API activa el diario WAL en las bases en disco y mantiene desactivadas las lecturas sin confirmar. El catálogo y la ficha se leen dentro de una transacción. Desde su primera consulta, cada petición ve la misma instantánea hasta terminar, aunque otra conexión confirme cambios de precios o añada filas. La siguiente petición ya puede verlos. El archivo y sus auxiliares `-wal` y `-shm` deben estar en un sistema de archivos local al que accedan los procesos del mismo equipo. Para copiar una base en uso, utiliza la copia de seguridad de SQLite. [Aislamiento en SQLite](https://www.sqlite.org/isolation.html) · [Funcionamiento de WAL](https://www.sqlite.org/wal.html)
+
+Las altas y los presupuestos reservan el turno de escritura con `BEGIN IMMEDIATE` antes de leer los datos que necesitan. El consumo, la base y el impuesto se confirman juntos. Si falla un paso, se revierte la operación. Si otro escritor retiene el turno, la API espera hasta cinco segundos y, si sigue ocupado, responde `503`. [Errores y reintentos de la API](api.md#errores)
+
+Cuando un operador lee un parámetro y decide su nuevo valor más tarde, el comando de edición compara el valor leído y escribe el nuevo en una única sentencia. Una edición concurrente del mismo campo con otro valor da lugar a un conflicto que el operador puede revisar. [Editar la parametría](parametria.md#editar-un-valor-con-control-de-concurrencia) · [Pruebas con conexiones independientes](../tests/concurrency.test.js)
+
 ## Consultar el historial de un cliente
 
 En un visor SQLite, sustituye `1` por el identificador de la ficha. La consulta recupera los importes históricos en céntimos, incluso después de una revisión de precios.

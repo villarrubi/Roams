@@ -87,6 +87,12 @@ Mientras se cargan los tipos se puede consultar el presupuesto en EUR. Si el pro
 | Añadir un país con un validador compatible y una moneda de cero decimales.                    | El país aparece en el alta con su indicación fiscal. La ficha identifica su moneda principal y muestra importes enteros de esa moneda al convertirlos con una cotización válida. |
 | Arrancar desde una base de la versión anterior con clientes y simulaciones.                   | Se conservan identificadores, fechas, consumos, impuesto aplicado e importes en EUR. Un reinicio posterior conserva la parametría modificada.                                    |
 
+### Concurrencia en SQLite
+
+- Si un operador edita un precio y aún no ha confirmado la transacción, una consulta del catálogo devuelve el último precio confirmado. Si confirma entre dos consultas de la misma transacción de lectura, ambas ven la misma versión de los precios y de las filas.
+- Si dos operadores intentan cambiar el mismo parámetro partiendo del mismo valor, la primera edición que cambia ese valor se conserva y la segunda indica un conflicto. El operador puede consultar el dato vigente antes de decidir un nuevo cambio.
+- Si la API agota la espera por el escritor al guardar un presupuesto, devuelve `503` con `Retry-After: 1`. No queda un presupuesto parcial. Tras liberarse el bloqueo, el comercial puede reintentar el guardado.
+
 ## 7. Decisiones de la primera versión
 
 - **Alcance comercial.** Aplicación web para comparar presupuestos manualmente. La configuración inicial ofrece los planes Esencial y Profesional. Con 15 usuarios, ambos planes producen 140 € de base para cualquier cantidad válida de GB y llamadas.
