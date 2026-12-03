@@ -90,3 +90,13 @@ Mientras se cargan los tipos se puede consultar el presupuesto en EUR. Si el pro
 - **Implementación.** Elegir las tecnologías del frontend y del backend, la organización de carpetas y el proveedor de cambio. El enunciado fija SQLite y deja libres las tecnologías de aplicación.
 
 El orden de implementación previsto es validar el dominio con pruebas unitarias, comprobar el contrato de la API contra una SQLite creada desde cero y conectar el recorrido comercial de extremo a extremo. La entrega del reto incluye el código en un repositorio público de GitHub, un README que permita arrancar ambos servicios en local y el registro en `ai-workspace/` de las decisiones, interacciones con la IA y comprobaciones realizadas durante el desarrollo.
+
+### Preguntas para el equipo de Roams
+
+Pendientes de respuesta a 3 de diciembre de 2026.
+
+1. **Plataforma.** ¿Tenéis preferencia por una aplicación web que se abra en el navegador o por una aplicación de escritorio?
+2. **Planes y precio.** ¿Qué planes deben estar disponibles? ¿El precio depende solo del número de usuarios o también del plan, el almacenamiento y las llamadas a la API?
+3. **Países y fiscalidad.** ¿Qué países y tipos impositivos debe contemplar el simulador? Fuera de España, ¿qué validación esperáis para el identificador fiscal?
+4. **Historial en divisas.** Al consultar un presupuesto guardado en otra divisa, ¿debe mostrarse el importe original con el cambio del día en que se guardó o recalcularse con el cambio actual?
+5. **Optimización.** Cuando habláis de «optimizar» la suscripción, ¿basta con que el comercial pruebe distintos consumos y compare costes o esperáis que la herramienta recomiende un plan automáticamente?
