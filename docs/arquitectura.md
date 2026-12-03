@@ -1,6 +1,6 @@
 # Arquitectura y pantallas
 
-En desarrollo se arrancan dos procesos locales. Vite sirve los archivos al navegador y reenvía las peticiones de la aplicación a Node.js. El backend abre SQLite como un archivo en disco. El navegador consulta el servicio de cambio al abrir la ficha de una empresa.
+En desarrollo se arrancan dos procesos locales. Vite sirve los archivos al navegador y reenvía las peticiones de la aplicación a Node.js. El backend abre SQLite como un archivo en disco. El navegador consulta el servicio de cambio al abrir la ficha de una empresa. [Decisiones sobre datos y despliegue](../ai-workspace/proceso-de-ingenieria.md#decisiones-sobre-datos-y-despliegue)
 
 ```mermaid
 flowchart LR
