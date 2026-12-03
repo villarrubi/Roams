@@ -11,7 +11,7 @@ Estas convenciones se aplican al código de la aplicación y a sus pruebas. Cons
 
 ## Organización del código
 
-- En el backend, valida la forma de la petición en la capa HTTP y delega las reglas fiscales y de precios al dominio. Mantén las consultas y escrituras de SQLite en el código de persistencia. El cálculo de una simulación debe poder ejecutarse en una prueba pasando solo el consumo y el tipo impositivo.
+- En el backend, valida la forma de la petición en la capa HTTP y delega las reglas fiscales y de precios al dominio. Mantén las consultas y escrituras de SQLite en el código de persistencia. Mantén el cálculo de una simulación independiente de SQLite. En una prueba, fija los tramos de la tarifa como datos del caso para poder reproducir el resultado pasando solo el consumo y el tipo impositivo. En producción, el cálculo usa la tarifa y el impuesto vigentes que aporta la base.
 - En el frontend, agrupa el código por funcionalidad, como el alta, la búsqueda o el simulador. Reutiliza el cálculo del dominio cuando ambas aplicaciones puedan compartirlo. Si usan lenguajes distintos, verifica ambas implementaciones con los mismos casos de la especificación.
 
 ## Calidad y diagnóstico
@@ -22,6 +22,6 @@ Estas convenciones se aplican al código de la aplicación y a sus pruebas. Cons
 
 ## Comandos del proyecto
 
-Con Node.js 24.15 o posterior de la rama 24, ejecuta `npm ci`. Prettier aplica el formato con `npm run format` y lo verifica con `npm run format:check`. Biome comprueba el código con `npm run lint`. Las configuraciones están en `.prettierrc.json` y `biome.json`.
+Con Node.js 24.15 o posterior de la rama 24, ejecuta `npm ci`. Prettier aplica el formato con `npm run format` y lo verifica con `npm run format:check`. El complemento SQL usa el dialecto SQLite de `.prettierrc.json`. Biome comprueba el código web y JavaScript con `npm run lint` según `biome.json`. Para comprobar los archivos SQL, `npm run lint:sql` los ejecuta con el motor SQLite y comprueba la migración y las restricciones sobre bases desechables. Estos casos también se ejecutan en `npm test` y en CI.
 
 Ejecuta `npm test` para el dominio y la integración HTTP con SQLite. Para la comprobación completa, instala Chromium con `npx playwright install chromium` y ejecuta `npm run check`. El mismo comando comprueba formato, lint, pruebas, compilación web y recorrido de navegador en integración continua.

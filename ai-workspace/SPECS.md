@@ -13,7 +13,7 @@ Esta especificación recoge los requisitos del [enunciado](../Instrucciones.txt)
 
 ## 2. Cálculo de la factura mensual
 
-La unidad de cálculo es el euro. Cada usuario se factura al precio de la franja que ocupa. El plan, el almacenamiento y las llamadas se registran como contexto del presupuesto. El enunciado solo asigna un precio al número de usuarios.
+La unidad de cálculo es el euro. Cada usuario se factura al precio de la franja que ocupa. El plan del cliente determina la tarifa vigente en SQLite. El almacenamiento y las llamadas se registran como consumo. El catálogo inicial asigna a Esencial y Profesional la misma tarifa Estándar.
 
 | Usuarios que entran en la franja | Precio mensual por cada uno |
 | -------------------------------- | --------------------------: |
@@ -21,7 +21,7 @@ La unidad de cálculo es el euro. Cada usuario se factura al precio de la franja
 | Del 11.º al 50.º                 |                         8 € |
 | Del 51.º en adelante             |                         5 € |
 
-Para un entero `u ≥ 0`, la base mensual en euros es `10 × min(u, 10) + 8 × min(max(u − 10, 0), 40) + 5 × max(u − 50, 0)`. El impuesto se aplica una vez sobre la base completa según el país del cliente. El total es la suma de la base y el impuesto.
+Con la tarifa inicial y un entero `u ≥ 0`, la base mensual en euros es `10 × min(u, 10) + 8 × min(max(u − 10, 0), 40) + 5 × max(u − 50, 0)`. En cualquier otra tarifa, el mismo algoritmo toma de SQLite el inicio y el precio de cada franja, en orden creciente. El impuesto se aplica una vez sobre la base completa según el país del cliente. El total es la suma de la base y el impuesto.
 
 | Usuarios activos | Base esperada antes de impuestos |
 | ---------------: | -------------------------------: |
@@ -37,37 +37,33 @@ Con 15 usuarios y un tipo del 20 %, se esperan 140 € de base, 28 € de impues
 
 ## 3. Contrato de la API REST
 
-La API intercambia JSON. Los dos `POST` vienen fijados por el enunciado. Los dos `GET` dan soporte al buscador y a la ficha.
+La API intercambia JSON. Los dos `POST` vienen fijados por el enunciado. Los `GET` dan soporte al buscador, la ficha y la consulta de parametría.
 
-| Operación             | Petición                                                                            | Respuesta de éxito                                                                                                              |
-| --------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /customers`     | `companyName`, `taxId`, `email`, `country`, `plan`                                  | `201` con `id` y los datos del cliente                                                                                          |
-| `GET /customers?q=…`  | Texto de búsqueda, parcial por nombre o exacto por identificador fiscal normalizado | `200` con una lista de clientes. Una búsqueda sin coincidencias devuelve `[]`                                                   |
-| `GET /customers/{id}` | Identificador del cliente                                                           | `200` con los datos del cliente, el `taxRate` vigente para la vista previa y `simulations`, de la más reciente a la más antigua |
-| `POST /simulations`   | `customerId`, `activeUsers`, `storageGb`, `apiCalls`                                | `201` con el consumo, `id`, `createdAt`, `taxRate`, `baseCents`, `taxCents` y `totalCents` en EUR                               |
+| Operación             | Petición                                                                            | Respuesta de éxito                                                                                                                |
+| --------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /catalog`        | Sin parámetros                                                                      | `200` con `currencies`, `countries`, `plans`, `tariffs` y los tramos de cada tarifa.                                              |
+| `POST /customers`     | `companyName`, `taxId`, `email`, `country`, `plan`                                  | `201` con `id` y los datos del cliente                                                                                            |
+| `GET /customers?q=…`  | Texto de búsqueda, parcial por nombre o exacto por identificador fiscal normalizado | `200` con una lista de clientes. Una búsqueda sin coincidencias devuelve `[]`                                                     |
+| `GET /customers/{id}` | Identificador del cliente                                                           | `200` con los datos del cliente, el `taxRate` y los `pricingTiers` vigentes, y `simulations`, de la más reciente a la más antigua |
+| `POST /simulations`   | `customerId`, `activeUsers`, `storageGb`, `apiCalls`                                | `201` con el consumo, `id`, `createdAt`, `taxRate`, `baseCents`, `taxCents` y `totalCents` en EUR                                 |
 
 **Validación del alta.** Los cinco campos son obligatorios. La empresa debe tener un nombre con contenido, el correo debe tener un formato válido y el país y el plan deben pertenecer a los catálogos admitidos. Para España, la API normaliza el identificador, reconoce su formato y verifica el carácter de control con el algoritmo oficial que corresponda al DNI o al tipo de NIF, incluido el de entidad (CIF en el enunciado). Un identificador con longitud y formato correctos debe rechazarse si falla el control. Para Francia, la API comprueba el SIREN de la sección 7.
 
-**Validación de consumo.** El cliente debe existir. Los usuarios y las llamadas son enteros mayores o iguales a cero. El almacenamiento es una cantidad numérica mayor o igual a cero, expresada en GB. La API obtiene el país del cliente, resuelve el impuesto y calcula los importes antes de guardar. El campo `taxRate` expresa el tipo como fracción decimal (`0.20` equivale al 20 %). La previsualización y el guardado deben dar el mismo presupuesto para las mismas entradas y el mismo tipo impositivo.
+**Validación de consumo.** El cliente debe existir. Los usuarios y las llamadas son enteros mayores o iguales a cero. El almacenamiento es una cantidad numérica mayor o igual a cero, expresada en GB. La API obtiene el país y el plan del cliente, resuelve el impuesto y los tramos de su tarifa y calcula los importes antes de guardar. El campo `taxRate` expresa el tipo como fracción decimal (`0.20` equivale al 20 %). La previsualización y el guardado deben dar el mismo presupuesto para el mismo consumo, tarifa e impuesto. El cliente puede enviar `expectedQuote` con la base y el tipo de la vista previa. Si los valores vigentes difieren, la API devuelve `409` en `pricing` y la interfaz vuelve a pedir confirmación.
 
 **Errores.** Se devuelve `400` si el JSON es ilegible, `422` para campos inválidos o un país sin impuesto configurado y `404` para un cliente inexistente. Los errores de validación identifican el campo y el motivo para que el comercial pueda corregirlo. Una petición rechazada deja la base de datos en su estado anterior.
 
 ## 4. Persistencia y responsabilidades
 
-SQLite conserva una relación de uno a muchos entre cliente y simulaciones.
+SQLite es la fuente de los países, sus monedas principales y esquemas fiscales, los impuestos, los planes y las tarifas mensuales por tramos. El código de país identifica la parametría aplicable a un cliente y una clave foránea enlaza su plan. Cada plan elige una tarifa. La API y la interfaz consultan los mismos valores. El cálculo de dominio recibe los datos necesarios y puede probarse con una tarifa de prueba sin abrir SQLite.
 
-| Tabla         | Datos y restricciones                                                                                                                                                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `customers`   | Clave primaria, razón social, identificador fiscal normalizado, correo, país y plan. Todos los datos de alta son obligatorios.                                                                                                 |
-| `simulations` | Clave primaria, clave foránea obligatoria a `customers`, fecha de creación, usuarios activos, almacenamiento en GB, llamadas estimadas, tipo impositivo aplicado y tres importes en céntimos de euro (base, impuesto y total). |
-
-El backend separa la validación fiscal, el cálculo de precios y el acceso a SQLite. El cálculo recibe el consumo y el tipo impositivo y se puede probar con ejemplos sin arrancar el servidor. Cada guardado inserta en una sola operación el consumo y el resultado calculado por la API. El historial lee esos importes aunque después cambien las tarifas o los impuestos.
+Las seis tablas de catálogo son `currencies`, `tax_id_schemes`, `countries`, `tariffs`, `tariff_tiers` y `plans`. `customers`, `simulations` y `simulation_amounts` guardan las empresas y los presupuestos. Cada simulación conserva el consumo, la fecha, el tipo aplicado y los importes históricos de base e impuesto. Se escriben en la misma transacción y se suman al recuperar el total. La actualización de la base anterior conserva las claves de clientes y simulaciones. [Dependencias funcionales, claves y tercera forma normal](../docs/base-de-datos.md)
 
 El frontend gestiona el formulario, el buscador y el formato de moneda. La vista previa importa la misma función de cálculo que usa la API. Sus resultados se contrastan con los ejemplos de la sección 2.
 
 ## 5. Divisas y disponibilidad del servicio de cambio
 
-La interfaz consulta una API pública con base EUR y ofrece al menos EUR, USD y GBP. Una cotización expresa unidades de la moneda destino por euro. Por ejemplo, con un total de 168 € y un cambio de prueba de 1,10 USD/EUR, la pantalla muestra 184,80 USD. La proyección y el historial usan la cotización cargada para la visualización. Cambiar de divisa conserva los importes originales en SQLite.
+La interfaz consulta una API pública con base EUR y ofrece las monedas registradas en SQLite con cotización válida. El catálogo inicial incluye EUR, USD y GBP. Una cotización expresa unidades de la moneda destino por euro. Por ejemplo, con un total de 168 € y un cambio de prueba de 1,10 USD/EUR, la pantalla muestra 184,80 USD. La proyección y el historial usan la cotización cargada para la visualización. Cambiar de divisa conserva los importes originales en SQLite.
 
 Mientras se cargan los tipos se puede consultar el presupuesto en EUR. Si el proveedor falla o falta una cotización, la interfaz indica qué conversión está indisponible, permite reintentar y mantiene operativos el cálculo y el guardado en EUR.
 
@@ -82,10 +78,19 @@ Mientras se cargan los tipos se puede consultar el presupuesto en EUR. Si el pro
 | Cambiar de EUR a USD con la cotización de prueba. Repetir con el proveedor fuera de servicio.                                              | Se muestra el importe de la sección 5. Cuando falla la consulta se informa del error y se puede seguir trabajando en EUR.                                               |
 | Abrir el dashboard y una ficha en móvil y escritorio. Probar una búsqueda sin coincidencias y un cliente sin historial.                    | Los controles siguen siendo utilizables, las tarjetas se adaptan y cada estado vacío muestra su propio mensaje.                                                         |
 
+### Parametría mantenida en SQLite
+
+| Prueba                                                                                        | Resultado observable                                                                                                                                                             |
+| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Crear por SQL un plan con una tarifa de 12,50 € desde el primer usuario y 9 € desde el sexto. | El plan aparece en el alta y los tramos en la ficha. Para siete usuarios en Francia con el impuesto inicial, la base es 80,50 € y el total es 96,60 €.                           |
+| Guardar ese presupuesto y cambiar el segundo tramo a 8,50 €.                                  | Al reabrir la ficha, la vista previa da 79,50 € de base y 95,40 € de total. El historial conserva el total anterior de 96,60 €.                                                  |
+| Añadir un país con un validador compatible y una moneda de cero decimales.                    | El país aparece en el alta con su indicación fiscal. La ficha identifica su moneda principal y muestra importes enteros de esa moneda al convertirlos con una cotización válida. |
+| Arrancar desde una base de la versión anterior con clientes y simulaciones.                   | Se conservan identificadores, fechas, consumos, impuesto aplicado e importes en EUR. Un reinicio posterior conserva la parametría modificada.                                    |
+
 ## 7. Decisiones de la primera versión
 
-- **Alcance comercial.** Aplicación web para comparar presupuestos manualmente. El alta ofrece los planes Esencial y Profesional. Con 15 usuarios, ambos planes producen 140 € de base para cualquier cantidad válida de GB y llamadas.
-- **Países.** Para el presupuesto se aplica el tipo general de España (`ES`, 21 %) o Francia metropolitana (`FR`, 20 %). Es un modelo comercial por país. El tratamiento de exenciones y de operaciones intracomunitarias queda fuera del cálculo. Con un usuario, el total es 12,10 € en España y 12,00 € en Francia. Un país fuera del catálogo produce `422` sobre `country`. [Agencia Tributaria](https://sede.agenciatributaria.gob.es/Sede/iva/calculo-iva-repercutido-clientes/tipos-impositivos-iva.html) · [Douane française](https://www.douane.gouv.fr/fiche/les-taux-de-tva)
+- **Alcance comercial.** Aplicación web para comparar presupuestos manualmente. La configuración inicial ofrece los planes Esencial y Profesional. Con 15 usuarios, ambos planes producen 140 € de base para cualquier cantidad válida de GB y llamadas.
+- **Países.** El catálogo inicial utiliza el tipo general de España (`ES`, 21 %) o Francia metropolitana (`FR`, 20 %). Es un modelo comercial por país. El tratamiento de exenciones y de operaciones intracomunitarias queda fuera del cálculo. Con un usuario, el total es 12,10 € en España y 12,00 € en Francia. Un país fuera del catálogo produce `422` sobre `country`. [Agencia Tributaria](https://sede.agenciatributaria.gob.es/Sede/iva/calculo-iva-repercutido-clientes/tipos-impositivos-iva.html) · [Douane française](https://www.douane.gouv.fr/fiche/les-taux-de-tva)
 - **Identificación fiscal.** Se normalizan mayúsculas, espacios, puntos y guiones. En España se admite el prefijo ES. Se comprueba el carácter de control por tipo. En Francia se acepta el SIREN, compuesto por nueve cifras con control Luhn. La validación es algorítmica. [Ministerio del Interior](https://www.interior.gob.es/opencms/es/servicios-al-ciudadano/tramites-y-gestiones/dni/calculo-del-digito-de-control-del-nif-nie/) · [Nota técnica de la AEAT](https://caib.es/sites/civitasmanualsisuport/f/41519) · [INSEE](https://xml.insee.fr/schema/2004/siret.html)
 
 | País y formato                     | Entrada aceptada | Control alterado, error en `taxId` |
@@ -97,7 +102,7 @@ Mientras se cargan los tipos se puede consultar el presupuesto en EUR. Si el pro
 | ES, entidad con control alfabético | `P2807900B`      | `P2807900C`                        |
 | FR, SIREN                          | `422 260 208`    | `422 260 209`                      |
 
-- **Redondeo.** El impuesto sobre la base completa se redondea una vez al céntimo más cercano. Un empate se redondea hacia arriba. Con un usuario y un tipo de prueba de `0.0105`, el impuesto es 10,5 céntimos y se guardan 11 céntimos, con un total de 1.011 céntimos. Para visualizar divisas se multiplica cada importe en EUR por la cotización y se redondea de la misma forma. Un céntimo a un cambio de 1,50 se muestra como dos céntimos de la moneda destino.
+- **Redondeo.** El impuesto sobre la base completa se redondea una vez al céntimo más cercano. Un empate se redondea hacia arriba. Con un usuario y un tipo de prueba de `0.0105`, el impuesto es 10,5 céntimos y se guardan 11 céntimos, con un total de 1.011 céntimos. Para visualizar divisas se multiplica cada importe en EUR por la cotización y se redondea a la unidad menor definida en SQLite para la moneda destino, con la misma regla de desempate. Un céntimo a un cambio de 1,50 se muestra como dos céntimos de la moneda destino.
 - **Divisas.** Se usa la última cotización disponible de ExchangeRate-API con base EUR en el simulador y el historial. Con 168 € y 1,10 USD/EUR se muestran 184,80 USD. La ficha conserva los importes originales en EUR. [Documentación del proveedor](https://www.exchangerate-api.com/docs/free)
 - **Implementación.** El navegador y Node.js 24 importan los mismos módulos de `shared/`. Vite sirve y compila el frontend, y la API usa HTTP y SQLite de Node. Los dos servicios se comunican mediante el proxy local `/api`. Las tablas, unidades y rutas siguen las secciones 3 y 4. La respuesta de error contiene `errors`, una lista de objetos con `field` y `message`. Por ejemplo, enviar `activeUsers: -1` al guardar devuelve `422` con `field: "activeUsers"`.
 

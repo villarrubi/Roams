@@ -57,3 +57,15 @@ Al seguir el README en un clon limpio, el navegador recibió un 404 al cargar `/
 Se repitió el arranque en un segundo clon de GitHub con Node.js 24.19.0. Tras `npm ci`, los comandos del README arrancaron los dos servicios y crearon SQLite. En Chromium se registró Taller Boreal, se consultó la cotización publicada y se guardó el caso de 15 usuarios. Después de detener y arrancar ambos procesos, la búsqueda por nombre y por SIREN recuperó una sola simulación con 2,5 GB, 250 llamadas y 168 € de total.
 
 En ese clon, `npm run check` pasó formato, lint, siete pruebas de dominio, cuatro de integración HTTP con SQLite, compilación y siete recorridos de navegador. Se comprobó el acceso público al repositorio de entrega. [Repositorio en GitHub](https://github.com/villarrubi/Roams)
+
+## 3 de diciembre de 2026 · Parametría comercial en SQLite
+
+El equipo pidió poder mantener planes y tarifas como datos, identificar los países con su moneda principal y llevar el esquema al menos a tercera forma normal. El modelo anterior guardaba clientes y simulaciones, mientras que los precios y los catálogos se distribuían con el código. Se eligieron tablas de parámetros relacionadas por claves, una API de lectura del catálogo y edición operativa con SQL. Esto permite que dos planes compartan una tarifa y que un operador cambie un umbral una sola vez.
+
+El primer precio pertenece a la tarifa. Cada umbral posterior es una fila identificada por la tarifa y el primer usuario del tramo. Cada país referencia moneda y esquema de identificación. En el dominio quedan las operaciones que aplican un precio progresivo, redondean o comprueban un carácter de control. El presupuesto guarda los hechos del momento de aceptación, con importes identificados por simulación y concepto. El total histórico se obtiene al sumar ambos importes.
+
+Se diseñó una migración transaccional desde el archivo de dos tablas para conservar las claves y los valores ya presupuestados. El arranque distingue la carga inicial de los reinicios mediante la versión del esquema. La comparación opcional entre el precio visto y el vigente evita confirmar desde una ficha abierta una base o un tipo que haya cambiado durante la conversación. [Modelo en 3FN](../docs/base-de-datos.md) · [Ejemplos de mantenimiento](../docs/parametria.md)
+
+En una base de pruebas se dio de alta el plan Equipo por SQL. Tras bajar el precio de su segundo tramo de 9,00 € a 8,50 €, un presupuesto francés para siete usuarios pasó de 96,60 € a 95,40 €. El anterior siguió mostrando 96,60 €. En Chromium se probó también una moneda de cero decimales y se comprobó que una ficha abierta conserva el consumo si cambia el precio antes del guardado.
+
+Pasaron las 29 pruebas de la comprobación completa (nueve de dominio, seis de API, tres del esquema y su migración y once de navegador). La migración conservó claves, fechas y céntimos de una base de la versión anterior. Al introducir una referencia incompatible, la transacción se revirtió y fue posible corregir el dato y reintentar.

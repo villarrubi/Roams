@@ -4,18 +4,19 @@
 
 Usa Node.js de la rama 24, versión 24.15 o posterior. Desde la raíz, ejecuta `npm ci`. Arranca `npm run dev:api` en una terminal y `npm run dev:web` en otra. La primera crea o abre SQLite y la segunda sirve el directorio. La tabla de configuración de la raíz recoge `HOST`, `PORT`, `DB_PATH` y `API_ORIGIN`. [Arranque y configuración](../README.md#arranque-local)
 
-| Comprobación                                  | Resultado esperado                                                                                                                                   |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Abre `http://127.0.0.1:3001/customers`        | Lista JSON de clientes. En una instalación nueva devuelve `[]`.                                                                                      |
-| Abre `http://127.0.0.1:5173/api/customers`    | La misma lista a través del proxy del frontend. Si cambiaste el puerto de la API, ajusta `API_ORIGIN` y reinicia Vite.                               |
-| Abre `http://127.0.0.1:5173`                  | Directorio con el buscador y el enlace **Nueva empresa**.                                                                                            |
-| Vuelve a abrir una ficha después de reiniciar | Conserva las simulaciones si la API utiliza el mismo archivo. Comprueba el directorio de arranque y el valor de `DB_PATH` si aparece una base vacía. |
+| Comprobación                                  | Resultado esperado                                                                                                                                        |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Abre `http://127.0.0.1:3001/customers`        | Lista JSON de clientes. En una instalación nueva devuelve `[]`.                                                                                           |
+| Abre `http://127.0.0.1:3001/catalog`          | Cuatro colecciones JSON con las monedas, los países, los planes y las tarifas vigentes en el archivo configurado. [Cómo cambiar los datos](parametria.md) |
+| Abre `http://127.0.0.1:5173/api/customers`    | La misma lista a través del proxy del frontend. Si cambiaste el puerto de la API, ajusta `API_ORIGIN` y reinicia Vite.                                    |
+| Abre `http://127.0.0.1:5173`                  | Directorio con el buscador y el enlace **Nueva empresa**.                                                                                                 |
+| Vuelve a abrir una ficha después de reiniciar | Conserva las simulaciones si la API utiliza el mismo archivo. Comprueba el directorio de arranque y el valor de `DB_PATH` si aparece una base vacía.      |
 
 Para comprobar la versión compilada, deja en marcha la API, ejecuta `npm run build` y luego `npm run preview`. La dirección predeterminada de la vista previa es `http://127.0.0.1:4173`.
 
 ## Reproducir el presupuesto por HTTP
 
-Con la API en marcha, ejecuta este ejemplo en PowerShell. Crea una empresa y una simulación en la base que usa ese proceso. Usa el identificador que devuelve el alta, por lo que también funciona en una base con clientes previos.
+Con la API en marcha y la parametría inicial, ejecuta este ejemplo en PowerShell. Crea una empresa y una simulación en la base que usa ese proceso. Usa el identificador que devuelve el alta, por lo que también funciona en una base con clientes previos.
 
 ```powershell
 $apiUrl = 'http://127.0.0.1:3001'

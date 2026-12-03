@@ -1,79 +1,70 @@
 # Base de datos SQLite
 
-La API abre `data/saas-o-matic.sqlite` al arrancar desde la raíz del proyecto. Si falta el directorio, lo crea. Dentro de una transacción inicializa las dos tablas y el índice del historial. Los siguientes arranques reutilizan el archivo. La variable `DB_PATH` permite elegir otra ubicación. [Inicialización y consultas](../backend/store.js)
+La API abre `data/saas-o-matic.sqlite` al arrancar desde la raíz del proyecto. `DB_PATH` permite elegir otro archivo. El modelo tiene nueve tablas. Seis forman el catálogo comercial y tres guardan las empresas y sus presupuestos. [Definición SQL](../backend/sql/schema.sql) · [Datos iniciales](../backend/sql/seed.sql)
 
 ## Diagrama entidad-relación
 
 ```mermaid
 erDiagram
-    customers ||--o{ simulations : tiene
-    customers {
-        INTEGER id PK
-        TEXT companyName
-        TEXT taxId
-        TEXT email
-        TEXT country
-        TEXT plan
-    }
-    simulations {
-        INTEGER id PK
-        INTEGER customerId FK
-        TEXT createdAt
-        INTEGER activeUsers
-        REAL storageGb
-        INTEGER apiCalls
-        REAL taxRate
-        INTEGER baseCents
-        INTEGER taxCents
-        INTEGER totalCents
-    }
+    currencies ||--o{ countries : "es moneda principal de"
+    tax_id_schemes ||--o{ countries : "valida identificadores de"
+    countries ||--o{ customers : "es el país de"
+    tariffs ||--o{ tariff_tiers : "cambia de precio desde"
+    tariffs ||--o{ plans : "se aplica a"
+    plans ||--o{ customers : "es elegido por"
+    customers ||--o{ simulations : "guarda"
+    simulations ||--|{ simulation_amounts : "conserva importes en EUR"
 ```
 
-Un cliente recién creado puede tener cero simulaciones. Cada simulación pertenece a un único cliente mediante `simulations.customerId → customers.id`. Ambas tablas son `STRICT`, sus identificadores son claves primarias enteras asignadas por SQLite y las demás columnas son obligatorias. La conexión activa la comprobación de claves foráneas.
+## Catálogos y claves
 
-## Diccionario de datos
+| Tabla            | Clave primaria       | Datos que dependen de la clave                                                                                                                                                                                      |
+| ---------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `currencies`     | `code`               | Código de moneda de tres letras en mayúsculas. `name` es su nombre y `minorUnits` el número de decimales (de 0 a 4) para redondear y mostrar sus importes. La moneda de facturación EUR conserva sus dos decimales. |
+| `tax_id_schemes` | `code`               | `hint` orienta al comercial al introducir un identificador. El código selecciona el algoritmo de validación.                                                                                                        |
+| `countries`      | `code`               | Código de país de dos letras en mayúsculas. `name`, `currencyCode` → `currencies`, `taxRate` (fracción vigente) y `taxIdScheme` → `tax_id_schemes`. Varios países pueden compartir moneda o validador.              |
+| `tariffs`        | `id`                 | `name` es único. `firstUnitCents` fija el precio mensual por usuario desde el primero, en céntimos de euro.                                                                                                         |
+| `tariff_tiers`   | `tariffId, fromUser` | `tariffId` referencia la tarifa. `fromUser` es el primer usuario de un tramo adicional, como mínimo el segundo. `unitCents` fija el precio mensual por usuario desde ese umbral.                                    |
+| `plans`          | `id`                 | `name` es único y `tariffId` referencia la tarifa. Varios planes pueden utilizar la misma tarifa.                                                                                                                   |
 
-### `customers` · ficha de empresa
+El precio de cada franja se aplica hasta el usuario anterior al siguiente umbral. La última franja cubre los usuarios restantes. Una tarifa con solo el precio inicial ya permite calcular cualquier consumo.
 
-| Columna       | Tipo SQLite | Significado y ejemplo                                                                                  |
-| ------------- | ----------- | ------------------------------------------------------------------------------------------------------ |
-| `id`          | `INTEGER`   | Identificador interno usado en la URL de la ficha y en las simulaciones, por ejemplo `1`.              |
-| `companyName` | `TEXT`      | Razón social tal como se muestra en el directorio, por ejemplo `Taller Boreal`.                        |
-| `taxId`       | `TEXT`      | Identificador fiscal normalizado, por ejemplo `422260208`. El tipo texto conserva los ceros iniciales. |
-| `email`       | `TEXT`      | Correo de contacto validado en el alta.                                                                |
-| `country`     | `TEXT`      | Código de país del catálogo, como `FR`. La API lo usa para obtener el impuesto vigente.                |
-| `plan`        | `TEXT`      | Plan elegido en el alta, `Esencial` o `Profesional`.                                                   |
+## Clientes y presupuestos
 
-La clave que distingue dos filas de cliente es `id`. El esquema permite repetir un identificador fiscal, por lo que la búsqueda exacta por `taxId` devuelve una lista.
+| Tabla                | Clave primaria       | Datos que dependen de la clave                                                                                                                                                                           |
+| -------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `customers`          | `id`                 | `companyName`, `taxId` como texto normalizado, `email`, `countryCode` → `countries` y `planId` → `plans`. El cliente se identifica internamente por `id`.                                                |
+| `simulations`        | `id`                 | `customerId` → `customers`, instante UTC `createdAt`, `activeUsers` y `apiCalls` enteros, `storageGb` decimal, y `taxRate` efectivamente aplicado al guardar.                                            |
+| `simulation_amounts` | `simulationId, kind` | `simulationId` referencia la simulación. `amountCents` es el importe histórico entero y no negativo en céntimos de euro del concepto `base` o `tax`. La API escribe ambos en la transacción de guardado. |
 
-### `simulations` · presupuesto guardado
+La API devuelve `baseCents` y `taxCents` a partir de esos dos importes. `totalCents` es su suma. El historial conserva los importes acordados aunque después cambien la tarifa del plan o el tipo del país. La fecha y el identificador de simulación desempatan el orden del historial, del más reciente al más antiguo.
 
-| Columna       | Tipo SQLite | Significado, unidad y restricciones                                                |
-| ------------- | ----------- | ---------------------------------------------------------------------------------- |
-| `id`          | `INTEGER`   | Identificador de la simulación.                                                    |
-| `customerId`  | `INTEGER`   | Clave foránea obligatoria a `customers.id`.                                        |
-| `createdAt`   | `TEXT`      | Instante UTC que asigna SQLite al insertar. Incluye milisegundos y termina en `Z`. |
-| `activeUsers` | `INTEGER`   | Usuarios activos, cantidad ≥ 0.                                                    |
-| `storageGb`   | `REAL`      | Almacenamiento en GB, cantidad ≥ 0. Admite valores como `2.5`.                     |
-| `apiCalls`    | `INTEGER`   | Número estimado de llamadas, cantidad ≥ 0.                                         |
-| `taxRate`     | `REAL`      | Fracción impositiva aplicada, ≥ 0. Por ejemplo, `0.2` representa el 20 %.          |
-| `baseCents`   | `INTEGER`   | Base en céntimos de euro, ≥ 0.                                                     |
-| `taxCents`    | `INTEGER`   | Impuesto redondeado en céntimos de euro, ≥ 0.                                      |
-| `totalCents`  | `INTEGER`   | Total en céntimos de euro. SQLite exige `totalCents = baseCents + taxCents`.       |
+## Por qué cumple la tercera forma normal
 
-El presupuesto y el consumo se escriben en un solo `INSERT`. Al recuperar una simulación se leen sus importes y su tipo impositivo históricos. El índice `simulations_customer_history` empieza por `customerId` y continúa con `createdAt DESC, id DESC`. Así, dos simulaciones del mismo cliente guardadas en el mismo milisegundo se muestran en orden descendente de identificador.
+Cada campo contiene un solo valor. En las tablas con clave compuesta, el dato depende de **toda la clave**. Por ejemplo, conocer el usuario inicial del tramo es insuficiente para averiguar su precio. También hace falta la tarifa. Igualmente, el importe de una simulación depende del concepto consultado.
+
+Los nombres de plan y tarifa son claves alternativas únicas en sus respectivas tablas. Las dependencias entre entidades se representan con claves foráneas. A partir de un cliente se puede llegar a su moneda por `countryCode → countries.currencyCode → currencies` y a sus precios por `planId → plans.tariffId → tariffs`. Cada descripción y cada precio se mantiene en la tabla cuya clave lo determina. En cada dependencia funcional no trivial propia de una tabla, el determinante es una clave candidata o una superclave.
+
+El tipo aplicado y los importes históricos son hechos del presupuesto en el instante del guardado. Dos simulaciones del mismo cliente y consumo pueden tener importes distintos si la parametría cambió entre ambas. El total, en cambio, siempre está determinado por la suma de dos importes históricos y se calcula al leer.
+
+## Creación y migración
+
+Sobre un archivo vacío, el arranque crea el esquema e inserta el catálogo inicial en una transacción. Al abrir una base de la versión anterior, con `customers` y `simulations`, la migración relaciona los clientes con sus países y planes y transfiere el consumo, las fechas, el impuesto aplicado y los importes originales. Se mantienen los identificadores de cliente y de simulación. Al confirmar la transacción, `PRAGMA user_version` vale `1`. Una referencia anterior que no se pueda resolver o un total histórico que no cuadre con su desglose cancela la migración completa. Los siguientes arranques respetan la parametría del archivo. [Migración](../backend/database.js) · [Mantenimiento de la parametría](parametria.md)
 
 ## Consultar el historial de un cliente
 
-En un visor de SQLite, abre el archivo y sustituye `1` por el identificador de la ficha. Obtendrás una fila por presupuesto.
+En un visor SQLite, sustituye `1` por el identificador de la ficha. La consulta recupera los importes históricos en céntimos, incluso después de una revisión de precios.
 
 ```sql
-SELECT c.companyName, s.createdAt, s.activeUsers, s.storageGb, s.apiCalls,
-       s.taxRate, s.baseCents, s.taxCents, s.totalCents
-FROM customers AS c
-JOIN simulations AS s ON s.customerId = c.id
+SELECT c.companyName, s.createdAt, s.activeUsers, s.storageGb, s.apiCalls, s.taxRate,
+       b.amountCents AS baseCents, t.amountCents AS taxCents,
+       b.amountCents + t.amountCents AS totalCents
+FROM simulations AS s
+JOIN customers AS c ON c.id = s.customerId
+JOIN simulation_amounts AS b ON b.simulationId = s.id AND b.kind = 'base'
+JOIN simulation_amounts AS t ON t.simulationId = s.id AND t.kind = 'tax'
 WHERE c.id = 1
 ORDER BY s.createdAt DESC, s.id DESC;
 ```
 
-Tras guardar el ejemplo de Taller Boreal deben aparecer 15 usuarios, 2,5 GB, 250 llamadas, un tipo de 0,2 y los importes `14000`, `2800` y `16800`. El equivalente en USD o GBP se calcula al mostrar la ficha. [Caso de uso del guardado](casos-de-uso.md#guardar-y-recuperar-el-escenario-elegido)
+Con los datos iniciales, el ejemplo de Taller Boreal devuelve 15 usuarios, 2,5 GB, 250 llamadas, un tipo de 0,2 y los importes `14000`, `2800` y `16800`. [Caso de uso del guardado](casos-de-uso.md#guardar-y-recuperar-el-escenario-elegido)

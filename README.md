@@ -13,7 +13,7 @@ npm ci
 npm run dev:api
 ```
 
-Al arrancar, la API crea `data/saas-o-matic.sqlite` y sus tablas. En una segunda terminal, desde la misma carpeta:
+Al arrancar, la API crea `data/saas-o-matic.sqlite` con el catálogo inicial o migra la base anterior de dos tablas. Las modificaciones posteriores de la parametría persisten al reiniciar. En una segunda terminal, desde la misma carpeta:
 
 ```sh
 npm run dev:web
@@ -37,19 +37,21 @@ Para probar la compilación, mantén la API en marcha, ejecuta `npm run build` y
 3. Cambia la divisa a USD o GBP para consultar el equivalente. Con una cotización de prueba de 1,10 USD/EUR, el total es **184,80 USD**. La aplicación usa las cotizaciones que proporciona ExchangeRate-API. Si falla la consulta, indica qué divisas están afectadas y permite reintentar o guardar en EUR.
 4. Pulsa **Guardar simulación** una vez. Vuelve al directorio y busca «Boreal» o `422260208`. Al reabrir la ficha encontrarás el consumo, la fecha y el presupuesto elegidos. Puedes repetir la consulta tras reiniciar ambos servicios.
 
-La versión inicial ofrece España y Francia, con tipos generales de simulación del 21 % y 20 %. Se puede elegir entre Esencial y Profesional. El precio depende de los usuarios activos. Los GB, las llamadas y el plan aportan contexto al presupuesto. Las reglas fiscales y de redondeo están documentadas con ejemplos y fuentes en la [especificación](ai-workspace/SPECS.md).
+El ejemplo utiliza el catálogo inicial de SQLite. Esencial y Profesional comparten la misma tarifa por usuarios, y los países configurados inicialmente son España y Francia. Cada plan referencia una tarifa y cada país identifica su moneda principal, su impuesto y el esquema de validación fiscal. Puedes dar de alta o cambiar estos datos con SQL. [Modelo en tercera forma normal](docs/base-de-datos.md) · [Guía de parametría con ejemplos](docs/parametria.md)
 
 ## API y estructura
 
 | Ruta de la API        | Resultado                                                                                                                     |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `GET /catalog`        | Devuelve monedas, países, planes y tarifas con sus tramos vigentes (`200`).                                                   |
 | `POST /customers`     | Valida razón social, identificador fiscal, correo, país y plan. Devuelve el cliente creado (`201`).                           |
 | `GET /customers?q=…`  | Busca por nombre parcial o por identificador fiscal exacto normalizado (`200`). Con la búsqueda vacía devuelve el directorio. |
-| `GET /customers/{id}` | Devuelve la ficha, el tipo impositivo vigente y el historial en orden descendente (`200`).                                    |
+| `GET /customers/{id}` | Devuelve la ficha, el tipo impositivo, los tramos vigentes del plan y el historial en orden descendente (`200`).              |
 | `POST /simulations`   | Calcula los importes desde el consumo y guarda el desglose en céntimos de euro (`201`).                                       |
 
 - `backend/` contiene las rutas HTTP, la validación de peticiones y el acceso a SQLite. Un error de validación devuelve el campo y el motivo. El identificador de petición aparece en la cabecera `X-Request-Id` y en el registro de la operación.
-- `shared/` contiene el cálculo por tramos, los catálogos y la validación fiscal. API y navegador usan la misma función de facturación.
+- `backend/sql/` contiene el esquema y los datos de instalación. La parametría vigente se consulta en SQLite.
+- `shared/` contiene el algoritmo de facturación que utilizan la API y el navegador, además de la validación fiscal.
 - `frontend/` agrupa el directorio, el alta y la ficha en `customers/`, y el simulador, el historial y las divisas en `simulations/`.
 - `tests/` verifica el dominio y los contratos HTTP contra SQLite. `tests/e2e/` recorre la aplicación compilada con Chromium en tamaños de móvil y escritorio.
 

@@ -1,6 +1,6 @@
 # Casos de uso
 
-El actor principal es el **comercial**. Puede probar varios consumos durante una conversación y decidir cuál incorporar a la ficha del cliente. El siguiente recorrido empieza con el directorio abierto y los dos servicios en marcha. [Arranque local](../README.md#arranque-local)
+El actor principal es el **comercial**. Puede probar varios consumos durante una conversación y decidir cuál incorporar a la ficha del cliente. El siguiente recorrido utiliza el catálogo inicial, con el directorio abierto y los dos servicios en marcha. El operador puede cambiar los planes, tarifas, monedas y países desde SQLite. [Arranque local](../README.md#arranque-local) · [Mantenimiento de la parametría](parametria.md)
 
 ## Registrar una empresa
 
@@ -39,4 +39,4 @@ Durante la carga se puede trabajar en EUR. Si solo llega la cotización USD, la 
 2. Cuando la API confirma el guardado, aparece **Simulación guardada**. La ficha añade al historial la fila devuelta por el servidor, con su fecha, consumo y desglose.
 3. Vuelve al directorio y abre otra vez Taller Boreal. El historial recupera el registro más reciente en primer lugar. Tras reiniciar los servicios con el mismo archivo SQLite, el presupuesto sigue sumando 168,00 €.
 
-Cada guardado aceptado crea una simulación. Ante una interrupción de red durante el envío, vuelve a abrir la ficha y comprueba el historial antes de repetir la operación. [Contrato del guardado](api.md#guardar-una-simulación)
+Si el operador modifica los precios o el impuesto mientras la ficha está abierta y eso cambia la base o el tipo mostrado, se actualiza la vista previa. El comercial revisa el nuevo presupuesto y vuelve a pulsar **Guardar simulación**. Cada guardado aceptado crea una simulación. Ante una interrupción de red durante el envío, vuelve a abrir la ficha y comprueba el historial antes de repetir la operación. [Contrato del guardado](api.md#guardar-una-simulación)

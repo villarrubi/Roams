@@ -1,6 +1,6 @@
 # SaaS-O-Matic · Ruta de trabajo
 
-Las cuatro fases siguen el orden del [registro de ingeniería](ai-workspace/proceso-de-ingenieria.md). Los casos de aceptación y los contratos propuestos están en la [especificación](ai-workspace/SPECS.md).
+Las cuatro fases describen la entrega inicial. La evolución posterior a catálogos en SQLite y al modelo en tercera forma normal se recoge en el [registro de ingeniería](ai-workspace/proceso-de-ingenieria.md) y en la [guía de parametría](docs/parametria.md). Los casos de aceptación y los contratos propuestos están en la [especificación](ai-workspace/SPECS.md).
 
 ## 1. Cerrar las reglas y el diseño
 
