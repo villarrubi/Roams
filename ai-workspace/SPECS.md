@@ -2,7 +2,7 @@
 
 El equipo comercial necesita preparar un presupuesto mensual de suscripción durante una conversación con un cliente corporativo. Debe poder registrar la empresa, encontrarla después, variar su consumo, consultar el precio en la divisa elegida y guardar la simulación en su historial.
 
-Esta especificación recoge los requisitos del [enunciado](../Instrucciones.txt). La sección 7 fija los supuestos comerciales de la primera versión y distingue las preguntas enviadas al equipo. El [registro de ingeniería](proceso-de-ingenieria.md) recoge los motivos y las comprobaciones.
+Esta especificación recoge los requisitos del [enunciado](../Instrucciones.txt). La sección 7 fija los supuestos comerciales de la primera versión y conserva las preguntas planteadas para el equipo. El [registro de ingeniería](proceso-de-ingenieria.md) recoge los motivos y las comprobaciones.
 
 ## 1. Recorrido del comercial
 
@@ -37,7 +37,7 @@ Con 15 usuarios y un tipo del 20 %, se esperan 140 € de base, 28 € de impues
 
 ## 3. Contrato de la API REST
 
-La API intercambia JSON. Los dos `POST` vienen fijados por el enunciado. Los dos `GET` propuestos dan soporte al buscador y a la ficha.
+La API intercambia JSON. Los dos `POST` vienen fijados por el enunciado. Los dos `GET` dan soporte al buscador y a la ficha.
 
 | Operación             | Petición                                                                            | Respuesta de éxito                                                                                                              |
 | --------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -46,24 +46,24 @@ La API intercambia JSON. Los dos `POST` vienen fijados por el enunciado. Los dos
 | `GET /customers/{id}` | Identificador del cliente                                                           | `200` con los datos del cliente, el `taxRate` vigente para la vista previa y `simulations`, de la más reciente a la más antigua |
 | `POST /simulations`   | `customerId`, `activeUsers`, `storageGb`, `apiCalls`                                | `201` con el consumo, `id`, `createdAt`, `taxRate`, `baseCents`, `taxCents` y `totalCents` en EUR                               |
 
-**Validación del alta.** Los cinco campos son obligatorios. La empresa debe tener un nombre con contenido, el correo debe tener un formato válido y el país y el plan deben pertenecer a los catálogos admitidos. Para España, la API normaliza el identificador, reconoce su formato y verifica el carácter de control con el algoritmo oficial que corresponda al DNI o al tipo de NIF, incluido el de entidad (CIF en el enunciado). Un identificador con longitud y formato correctos debe rechazarse si falla el control. Para otros países se exige el identificador y se aplican las reglas que se definan para ese país.
+**Validación del alta.** Los cinco campos son obligatorios. La empresa debe tener un nombre con contenido, el correo debe tener un formato válido y el país y el plan deben pertenecer a los catálogos admitidos. Para España, la API normaliza el identificador, reconoce su formato y verifica el carácter de control con el algoritmo oficial que corresponda al DNI o al tipo de NIF, incluido el de entidad (CIF en el enunciado). Un identificador con longitud y formato correctos debe rechazarse si falla el control. Para Francia, la API comprueba el SIREN de la sección 7.
 
-**Validación de consumo.** El cliente debe existir. Los usuarios y las llamadas son enteros mayores o iguales a cero. El almacenamiento es una cantidad numérica mayor o igual a cero, expresada en GB en el contrato propuesto. La API obtiene el país del cliente, resuelve el impuesto y calcula los importes antes de guardar. El campo `taxRate` expresa el tipo como fracción decimal (`0.20` equivale al 20 %). La previsualización y el guardado deben dar el mismo presupuesto para las mismas entradas y el mismo tipo impositivo.
+**Validación de consumo.** El cliente debe existir. Los usuarios y las llamadas son enteros mayores o iguales a cero. El almacenamiento es una cantidad numérica mayor o igual a cero, expresada en GB. La API obtiene el país del cliente, resuelve el impuesto y calcula los importes antes de guardar. El campo `taxRate` expresa el tipo como fracción decimal (`0.20` equivale al 20 %). La previsualización y el guardado deben dar el mismo presupuesto para las mismas entradas y el mismo tipo impositivo.
 
-**Errores propuestos.** Se devuelve `400` si el JSON es ilegible, `422` para campos inválidos o un país sin impuesto configurado y `404` para un cliente inexistente. Los errores de validación identifican el campo y el motivo para que el comercial pueda corregirlo. Una petición rechazada deja la base de datos en su estado anterior.
+**Errores.** Se devuelve `400` si el JSON es ilegible, `422` para campos inválidos o un país sin impuesto configurado y `404` para un cliente inexistente. Los errores de validación identifican el campo y el motivo para que el comercial pueda corregirlo. Una petición rechazada deja la base de datos en su estado anterior.
 
 ## 4. Persistencia y responsabilidades
 
 SQLite conserva una relación de uno a muchos entre cliente y simulaciones.
 
-| Tabla propuesta | Datos y restricciones                                                                                                                                                                                                          |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `customers`     | Clave primaria, razón social, identificador fiscal normalizado, correo, país y plan. Todos los datos de alta son obligatorios.                                                                                                 |
-| `simulations`   | Clave primaria, clave foránea obligatoria a `customers`, fecha de creación, usuarios activos, almacenamiento en GB, llamadas estimadas, tipo impositivo aplicado y tres importes en céntimos de euro (base, impuesto y total). |
+| Tabla         | Datos y restricciones                                                                                                                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `customers`   | Clave primaria, razón social, identificador fiscal normalizado, correo, país y plan. Todos los datos de alta son obligatorios.                                                                                                 |
+| `simulations` | Clave primaria, clave foránea obligatoria a `customers`, fecha de creación, usuarios activos, almacenamiento en GB, llamadas estimadas, tipo impositivo aplicado y tres importes en céntimos de euro (base, impuesto y total). |
 
 El backend separa la validación fiscal, el cálculo de precios y el acceso a SQLite. El cálculo recibe el consumo y el tipo impositivo y se puede probar con ejemplos sin arrancar el servidor. Cada guardado inserta en una sola operación el consumo y el resultado calculado por la API. El historial lee esos importes aunque después cambien las tarifas o los impuestos.
 
-El frontend gestiona el formulario, el buscador y el formato de moneda. Si la tecnología elegida permite compartir la función de cálculo, se reutiliza para la vista previa. Si se implementa en dos lenguajes, ambos cálculos deben superar los mismos casos de prueba de la sección 2.
+El frontend gestiona el formulario, el buscador y el formato de moneda. La vista previa importa la misma función de cálculo que usa la API. Sus resultados se contrastan con los ejemplos de la sección 2.
 
 ## 5. Divisas y disponibilidad del servicio de cambio
 
@@ -85,7 +85,7 @@ Mientras se cargan los tipos se puede consultar el presupuesto en EUR. Si el pro
 ## 7. Decisiones de la primera versión
 
 - **Alcance comercial.** Aplicación web para comparar presupuestos manualmente. El alta ofrece los planes Esencial y Profesional. Con 15 usuarios, ambos planes producen 140 € de base para cualquier cantidad válida de GB y llamadas.
-- **Países.** Para el presupuesto se aplica el tipo general del catálogo: España (`ES`, 21 %) o Francia metropolitana (`FR`, 20 %). Es un modelo comercial por país. El tratamiento de exenciones y de operaciones intracomunitarias queda fuera del cálculo. Con un usuario, el total es 12,10 € en España y 12,00 € en Francia. Un país fuera del catálogo produce `422` sobre `country`. [Agencia Tributaria](https://sede.agenciatributaria.gob.es/Sede/iva/calculo-iva-repercutido-clientes/tipos-impositivos-iva.html) · [Douane française](https://www.douane.gouv.fr/fiche/les-taux-de-tva)
+- **Países.** Para el presupuesto se aplica el tipo general de España (`ES`, 21 %) o Francia metropolitana (`FR`, 20 %). Es un modelo comercial por país. El tratamiento de exenciones y de operaciones intracomunitarias queda fuera del cálculo. Con un usuario, el total es 12,10 € en España y 12,00 € en Francia. Un país fuera del catálogo produce `422` sobre `country`. [Agencia Tributaria](https://sede.agenciatributaria.gob.es/Sede/iva/calculo-iva-repercutido-clientes/tipos-impositivos-iva.html) · [Douane française](https://www.douane.gouv.fr/fiche/les-taux-de-tva)
 - **Identificación fiscal.** Se normalizan mayúsculas, espacios, puntos y guiones. En España se admite el prefijo ES. Se comprueba el carácter de control por tipo. En Francia se acepta el SIREN, compuesto por nueve cifras con control Luhn. La validación es algorítmica. [Ministerio del Interior](https://www.interior.gob.es/opencms/es/servicios-al-ciudadano/tramites-y-gestiones/dni/calculo-del-digito-de-control-del-nif-nie/) · [Nota técnica de la AEAT](https://caib.es/sites/civitasmanualsisuport/f/41519) · [INSEE](https://xml.insee.fr/schema/2004/siret.html)
 
 | País y formato                     | Entrada aceptada | Control alterado, error en `taxId` |
@@ -101,7 +101,7 @@ Mientras se cargan los tipos se puede consultar el presupuesto en EUR. Si el pro
 - **Divisas.** Se usa la última cotización disponible de ExchangeRate-API con base EUR en el simulador y el historial. Con 168 € y 1,10 USD/EUR se muestran 184,80 USD. La ficha conserva los importes originales en EUR. [Documentación del proveedor](https://www.exchangerate-api.com/docs/free)
 - **Implementación.** El navegador y Node.js 24 importan los mismos módulos de `shared/`. Vite sirve y compila el frontend, y la API usa HTTP y SQLite de Node. Los dos servicios se comunican mediante el proxy local `/api`. Las tablas, unidades y rutas siguen las secciones 3 y 4. La respuesta de error contiene `errors`, una lista de objetos con `field` y `message`. Por ejemplo, enviar `activeUsers: -1` al guardar devuelve `422` con `field: "activeUsers"`.
 
-El orden de implementación previsto es validar el dominio con pruebas unitarias, comprobar el contrato de la API contra una SQLite creada desde cero y conectar el recorrido comercial de extremo a extremo. La entrega del reto incluye el código en un repositorio público de GitHub, un README que permita arrancar ambos servicios en local y el registro en `ai-workspace/` de las decisiones, interacciones con la IA y comprobaciones realizadas durante el desarrollo.
+El recorrido de verificación consiste en validar el dominio con pruebas unitarias, comprobar el contrato de la API contra una SQLite creada desde cero y conectar el recorrido comercial de extremo a extremo. La entrega del reto incluye el código en un repositorio público de GitHub, un README que permita arrancar ambos servicios en local y el registro en `ai-workspace/` de las decisiones, interacciones con la IA y comprobaciones realizadas durante el desarrollo.
 
 ### Preguntas para el equipo de Roams
 

@@ -41,3 +41,11 @@ Cada simulación lleva una clave foránea y conserva el consumo, el impuesto apl
 Las siete pruebas de dominio cubrieron ambos lados de los límites de tarifa, los catálogos, el redondeo, los controles de los identificadores y los consumos inválidos. Para evitar errores binarios en empates, se multiplica la cantidad entera en céntimos por la representación decimal del tipo. Así, 100 céntimos a un cambio de 1,005 se convierten en 101.
 
 Las cuatro pruebas HTTP abrieron SQLite desde cero y recorrieron alta, búsqueda, detalle y guardado. Se comprobó que la API calcula los importes incluso cuando recibe otros en el JSON y que un rechazo conserva las filas previas. En un reinicio con el mismo archivo, una simulación francesa de 15 usuarios, 2,5 GB y 250 llamadas conservó su total de 16.800 céntimos. El historial ordena por fecha y usa el identificador para desempatar escrituras del mismo instante.
+
+## 3 de diciembre de 2026 · Interfaz y aceptación
+
+Se probaron las tres vistas en Chromium con la API y SQLite reales. Playwright repite tres recorridos en móvil y escritorio. El primero corrige un identificador francés alterado, busca por ambas claves, pasa por todos los tramos y compara el presupuesto con el JSON guardado y el historial tras recargar. Con 15 usuarios se obtuvieron 168 € y 184,80 USD al cambio de prueba de 1,10. También se verificó la conversión a GBP y que el ancho de las vistas cabe en la pantalla.
+
+El segundo recorrido mantiene el proveedor de cambio en espera, termina la petición con un fallo y devuelve primero una cotización parcial y luego ambas. Durante el fallo se guardó un presupuesto en EUR. El tercero corta la conexión con el directorio y comprueba su recuperación al reintentar. Se consultó también el servicio público para comprobar la base EUR y la disponibilidad de USD y GBP.
+
+La revisión del linter detectó que el símbolo de la aplicación carecía de un título accesible. Se añadió el título y se verificó de nuevo el frontend. Se inspeccionaron las vistas a 360 y 1280 píxeles. La compilación quedó bajo la misma comprobación que los ensayos de navegador para que se prueben los archivos que se entregan.

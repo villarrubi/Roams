@@ -1,56 +1,73 @@
 # SaaS-O-Matic
 
-SaaS-O-Matic permitirá al equipo comercial preparar un presupuesto mensual de suscripción durante una conversación con un cliente corporativo. Desde la ficha de la empresa, el comercial podrá probar distintos consumos, explicar el desglose en la divisa del cliente y guardar el escenario acordado para la siguiente conversación.
+Aplicación web para preparar presupuestos mensuales de suscripción. El equipo comercial puede registrar una empresa, buscarla por nombre o identificador fiscal, probar consumos y guardar el presupuesto elegido en su ficha. El historial conserva cada simulación en SQLite.
 
-El proyecto está en fase de especificación. Este README describe el resultado previsto. La [ruta de trabajo](ROADMAP.md) recoge los pasos para implementarlo y comprobarlo.
+## Arranque local
 
-## Cómo se preparará un presupuesto
+Necesitas Git, Node.js 24.15 o posterior de la rama 24 y npm. Node incluye SQLite. Desde una terminal:
 
-1. **Dar de alta la empresa.** El comercial introducirá razón social, identificador fiscal, correo de contacto, país y plan. Para España, la API normalizará el identificador y verificará el carácter de control del DNI o NIF, incluido el NIF de entidad. Si un campo falla, el formulario indicará cuál debe corregirse.
-2. **Abrir la ficha.** El buscador admitirá parte del nombre de la empresa o su identificador fiscal completo. La ficha mostrará los datos del cliente y su historial en tarjetas adaptadas a móvil y escritorio, empezando por la simulación más reciente.
-3. **Probar el consumo.** El comercial ajustará usuarios activos, almacenamiento en GB y llamadas estimadas a la API. Al mover el control de usuarios verá al instante la base mensual, el impuesto del país y el total. El plan, el almacenamiento y las llamadas quedarán registrados como contexto del presupuesto.
-4. **Elegir la divisa y guardar.** Se podrá consultar la proyección en EUR, USD o GBP. Al pulsar guardar, la API calculará el presupuesto y lo asociará al cliente. Al volver a la ficha se podrán recuperar la fecha, el consumo y los importes de ese escenario.
+```sh
+git clone https://github.com/villarrubi/Roams.git
+cd Roams
+npm ci
+npm run dev:api
+```
 
-## Cómo se calculará el precio
+Al arrancar, la API crea `data/saas-o-matic.sqlite` y sus tablas. En una segunda terminal, desde la misma carpeta:
 
-Cada usuario se cobrará al precio de la franja que ocupa. El impuesto del país del cliente se aplicará una vez sobre la suma de las franjas.
+```sh
+npm run dev:web
+```
 
-| Posición del usuario | Precio mensual por usuario |
-| --- | ---: |
-| Del 1.º al 10.º | 10 € |
-| Del 11.º al 50.º | 8 € |
-| Del 51.º en adelante | 5 € |
+Abre el [dashboard local](http://127.0.0.1:5173). La API escucha en el puerto 3001 y Vite reenvía las peticiones del navegador bajo `/api`. Para detener los servicios, pulsa Ctrl+C en ambas terminales. Vuelve a iniciarlos desde la misma carpeta para recuperar los datos.
 
-Con **15 usuarios**, los diez primeros sumarán 100 € y los cinco siguientes, 40 €. La base será **140 €**. Con un impuesto de prueba del 20 %, el desglose mostrará 28 € de impuesto y **168 € de total**. A un cambio de prueba de 1,10 USD por euro, el mismo total se verá como **184,80 USD**.
+| Variable opcional | Servicio                       | Valor predeterminado       |
+| ----------------- | ------------------------------ | -------------------------- |
+| `HOST`            | Dirección de escucha de la API | `127.0.0.1`                |
+| `PORT`            | Puerto de la API               | `3001`                     |
+| `DB_PATH`         | Archivo SQLite                 | `data/saas-o-matic.sqlite` |
+| `API_ORIGIN`      | Destino del proxy de Vite      | `http://127.0.0.1:3001`    |
 
-La proyección y el historial usarán la cotización cargada de una API pública con base EUR. SQLite conservará los importes originales en céntimos de euro y el impuesto aplicado en el momento del guardado. Si falta una cotización o falla el proveedor, la interfaz identificará la divisa afectada y permitirá reintentar. El comercial podrá seguir calculando y guardando en EUR.
+Para probar la compilación, mantén la API en marcha, ejecuta `npm run build` y luego `npm run preview`. La vista previa se abre en el [puerto 4173](http://127.0.0.1:4173).
 
-## Arquitectura y contrato previsto
+## Primer presupuesto
 
-El frontend se ocupará del formulario, el buscador, la vista previa y la presentación en divisas. La API REST validará las entradas, resolverá el impuesto a partir del país del cliente y calculará los importes definitivos. En SQLite, cada fila de `simulations` pertenecerá a un cliente de `customers` y conservará el consumo y el resultado en una misma operación.
+1. Pulsa **Nueva empresa**. Para reproducir el ejemplo, usa «Taller Boreal», país Francia, SIREN `422 260 208`, correo `ventas@example.test` y plan Esencial. El alta abre la ficha.
+2. Introduce **15 usuarios**, 2,5 GB de almacenamiento y 250 llamadas. Los diez primeros usuarios cuestan 10 € cada uno, los cinco siguientes cuestan 8 €. Verás **140 € de base, 28 € de impuesto y 168 € de total**. A partir del usuario 51 se aplican 5 € por usuario adicional.
+3. Cambia la divisa a USD o GBP para consultar el equivalente. Con una cotización de prueba de 1,10 USD/EUR, el total es **184,80 USD**. La aplicación usa las cotizaciones que proporciona ExchangeRate-API. Si falla la consulta, indica qué divisas están afectadas y permite reintentar o guardar en EUR.
+4. Pulsa **Guardar simulación** una vez. Vuelve al directorio y busca «Boreal» o `422260208`. Al reabrir la ficha encontrarás el consumo, la fecha y el presupuesto elegidos. Puedes repetir la consulta tras reiniciar ambos servicios.
 
-| Operación | Resultado esperado |
-| --- | --- |
-| `POST /customers` | Validar los cinco campos de alta y devolver el cliente con su identificador (`201`). |
-| `GET /customers?q=…` | Devolver las coincidencias por nombre o identificador fiscal, o una lista vacía (`200`). |
-| `GET /customers/{id}` | Recuperar los datos del cliente, su tipo impositivo vigente y las simulaciones guardadas (`200`). |
-| `POST /simulations` | Validar el consumo y devolver la simulación guardada con su fecha, tipo aplicado, base, impuesto y total en EUR (`201`). |
+La versión inicial ofrece España y Francia, con tipos generales de simulación del 21 % y 20 %. Se puede elegir entre Esencial y Profesional. El precio depende de los usuarios activos. Los GB, las llamadas y el plan aportan contexto al presupuesto. Las reglas fiscales y de redondeo están documentadas con ejemplos y fuentes en la [especificación](ai-workspace/SPECS.md).
 
-El enunciado exige las dos operaciones de escritura. Las consultas de búsqueda y detalle forman parte del diseño propuesto. Los campos JSON, los errores y los casos límite se detallan en la [especificación funcional y técnica](ai-workspace/SPECS.md).
+## API y estructura
 
-## Arranque local de la entrega final
+| Ruta de la API        | Resultado                                                                                                                     |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `POST /customers`     | Valida razón social, identificador fiscal, correo, país y plan. Devuelve el cliente creado (`201`).                           |
+| `GET /customers?q=…`  | Busca por nombre parcial o por identificador fiscal exacto normalizado (`200`). Con la búsqueda vacía devuelve el directorio. |
+| `GET /customers/{id}` | Devuelve la ficha, el tipo impositivo vigente y el historial en orden descendente (`200`).                                    |
+| `POST /simulations`   | Calcula los importes desde el consumo y guarda el desglose en céntimos de euro (`201`).                                       |
 
-La elección de tecnologías y comandos sigue abierta. La versión de entrega documentará y verificará esta secuencia desde un clon limpio del repositorio.
+- `backend/` contiene las rutas HTTP, la validación de peticiones y el acceso a SQLite. Un error de validación devuelve el campo y el motivo. El identificador de petición aparece en la cabecera `X-Request-Id` y en el registro de la operación.
+- `shared/` contiene el cálculo por tramos, los catálogos y la validación fiscal. API y navegador usan la misma función de facturación.
+- `frontend/` agrupa el directorio, el alta y la ficha en `customers/`, y el simulador, el historial y las divisas en `simulations/`.
+- `tests/` verifica el dominio y los contratos HTTP contra SQLite. `tests/e2e/` recorre la aplicación compilada con Chromium en tamaños de móvil y escritorio.
 
-1. Instalar las versiones indicadas del entorno y las dependencias del backend y del frontend.
-2. Aplicar la configuración local documentada e inicializar el archivo SQLite con las tablas de clientes y simulaciones.
-3. Arrancar la API y el frontend con los comandos del proyecto y abrir la dirección local del dashboard.
-4. Registrar una empresa, guardar un presupuesto y reiniciar la aplicación. Buscar de nuevo la empresa y comprobar que el historial conserva el consumo y el total.
+## Verificación
+
+```sh
+npx playwright install chromium
+npm run check
+```
+
+En Linux, `npx playwright install --with-deps chromium` instala también las bibliotecas del navegador. La comprobación completa ejecuta Prettier, Biome, las pruebas de dominio e integración, la compilación y los recorridos de navegador. Estos usan una base aislada y cotizaciones controladas. GitHub Actions ejecuta el mismo comando.
+
+Para aplicar el formato usa `npm run format`. Para ejecutar solo las pruebas de dominio y API usa `npm test`.
 
 ## Documentación del proyecto
 
 - [Enunciado y criterios de evaluación](Instrucciones.txt)
-- [Especificación, ejemplos de cálculo y criterios de aceptación](ai-workspace/SPECS.md)
-- [Roadmap de implementación y entrega](ROADMAP.md)
-- [Convenciones de estilo, organización del código y calidad](AGENTS.md)
-- [Registro de decisiones y trabajo con IA](ai-workspace/proceso-de-ingenieria.md)
+- [Especificación y casos de aceptación](ai-workspace/SPECS.md)
+- [Ruta de trabajo](ROADMAP.md)
+- [Convenciones de desarrollo](AGENTS.md)
+- [Registro de decisiones, trabajo con IA y comprobaciones](ai-workspace/proceso-de-ingenieria.md)

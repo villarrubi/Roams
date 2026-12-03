@@ -21,16 +21,16 @@ Las cuatro fases siguen el orden del [registro de ingeniería](ai-workspace/proc
 
 ## 3. Conectar el recorrido comercial
 
-- [ ] Construir el alta con errores por campo y el buscador con estados de carga, error y búsqueda sin coincidencias. Desde cada resultado se debe poder abrir la ficha.
-- [ ] Mostrar en tarjetas adaptables los datos del cliente y sus simulaciones, con un mensaje propio cuando el historial esté vacío.
-- [ ] Conectar los controles de usuarios, GB de almacenamiento y llamadas estimadas. Actualizar base, impuesto y total al variar los usuarios. Añadir la simulación al historial cuando la API confirme el guardado.
-- [ ] Integrar EUR, USD y GBP en la proyección y el historial. Mostrar el presupuesto en EUR durante la carga de tipos. Ante un fallo o una cotización ausente, identificar la conversión afectada, ofrecer reintento y mantener el guardado en EUR.
-- [ ] **Cierre de fase.** En móvil y escritorio, registrar una empresa, encontrarla por ambas búsquedas, probar varios consumos y guardar uno. Al reabrir la ficha debe aparecer una sola simulación nueva con el consumo elegido.
+- [x] Construir el alta con errores por campo y el buscador con estados de carga, error y búsqueda sin coincidencias. Desde cada resultado se debe poder abrir la ficha.
+- [x] Mostrar en tarjetas adaptables los datos del cliente y sus simulaciones, con un mensaje propio cuando el historial esté vacío.
+- [x] Conectar los controles de usuarios, GB de almacenamiento y llamadas estimadas. Actualizar base, impuesto y total al variar los usuarios. Añadir la simulación al historial cuando la API confirme el guardado.
+- [x] Integrar EUR, USD y GBP en la proyección y el historial. Mostrar el presupuesto en EUR durante la carga de tipos. Ante un fallo o una cotización ausente, identificar la conversión afectada, ofrecer reintento y mantener el guardado en EUR.
+- [x] **Cierre de fase.** En móvil y escritorio, registrar una empresa, encontrarla por ambas búsquedas, probar varios consumos y guardar uno. Al reabrir la ficha debe aparecer una sola simulación nueva con el consumo elegido.
 
 ## 4. Verificar y preparar la entrega
 
-- [ ] Recorrer los casos de aceptación con datos controlados. Con 15 usuarios y un impuesto de prueba del 20 %, comparar los 140 € de base, 28 € de impuesto y 168 € de total en vista previa, respuesta de la API e historial. Con un cambio de 1,10 USD/EUR, verificar un total visible de 184,80 USD.
-- [ ] Repetir el recorrido con identificadores de control alterado, consumos inválidos y proveedor de divisas caído. Registrar qué pruebas cubren el dominio, la API con SQLite y la interfaz.
-- [ ] Reunir en `ai-workspace/` las decisiones de arquitectura, los prompts e interacciones reales, las correcciones y los resultados de las pruebas recogidos durante cada fase.
+- [x] Recorrer los casos de aceptación con datos controlados. Con 15 usuarios y un impuesto de prueba del 20 %, comparar los 140 € de base, 28 € de impuesto y 168 € de total en vista previa, respuesta de la API e historial. Con un cambio de 1,10 USD/EUR, verificar un total visible de 184,80 USD.
+- [x] Repetir el recorrido con identificadores de control alterado, consumos inválidos y proveedor de divisas caído. Registrar qué pruebas cubren el dominio, la API con SQLite y la interfaz.
+- [x] Reunir en `ai-workspace/` las decisiones de arquitectura, los prompts e interacciones reales, las correcciones y los resultados de las pruebas recogidos durante cada fase.
 - [ ] Completar el README con requisitos, configuración, comandos de instalación, inicialización de SQLite, arranque de ambos servicios y ejecución de pruebas. Seguirlo desde un clon limpio y comprobar el recorrido de alta, simulación y recuperación.
 - [ ] **Cierre de fase.** Entregar el repositorio público de GitHub con el código, el README verificado y el registro de ingeniería accesibles desde la raíz, según el [enunciado](Instrucciones.txt).
