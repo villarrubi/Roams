@@ -55,6 +55,18 @@ Las flechas `«include»` apuntan al comportamiento incluido. Comparar presupues
 
 ## 4. Modelo de comportamiento
 
+Cada fila reúne las tres vistas de un caso. La **actividad** muestra las decisiones y sus alternativas. La **secuencia** identifica quién llama a quién y qué datos recibe. Los **estados** describen lo que puede suceder a continuación en una pantalla, una consulta o una ejecución del editor. Por ejemplo, en CU-05 perder la respuesta deja incierto el resultado del envío, mientras que recibir un `409` permite afirmar que ese intento se revirtió.
+
+| Caso de uso                                                                              | Actividad                                                              | Secuencia                                                                  | Estados                                                            | Fuente PlantUML                                                                           |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| [CU-01 · Registrar empresa](casos-de-uso.md#registrar-una-empresa)                       | [Validar y registrar](diagramas/uml/actividad-alta.svg)                | [Alta y control fiscal](diagramas/uml/secuencia-alta.svg)                  | [Formulario de alta](diagramas/uml/estados-alta.svg)               | [CU-01](diagramas/uml/cu-01.puml)                                                         |
+| [CU-02 · Buscar y abrir ficha](casos-de-uso.md#encontrar-al-cliente-y-abrir-su-ficha)    | [Localizar la empresa](diagramas/uml/actividad-busqueda.svg)           | [Consulta y apertura](diagramas/uml/secuencia-busqueda.svg)                | [Resultados del directorio](diagramas/uml/estados-busqueda.svg)    | [CU-02](diagramas/uml/cu-02.puml)                                                         |
+| [CU-03 · Comparar presupuestos](casos-de-uso.md#comparar-dos-presupuestos)               | [Probar varios consumos](diagramas/uml/actividad-simulacion.svg)       | [Cálculo en el navegador](diagramas/uml/secuencia-simulacion.svg)          | [Validez de la vista previa](diagramas/uml/estados-simulacion.svg) | [CU-03](diagramas/uml/cu-03.puml)                                                         |
+| [CU-04 · Consultar otra divisa](casos-de-uso.md#consultar-el-equivalente-en-otra-moneda) | [Elegir moneda disponible](diagramas/uml/actividad-divisas.svg)        | [Cotización y conversión](diagramas/uml/secuencia-divisas.svg)             | [Disponibilidad de divisas](diagramas/uml/estados-divisas.svg)     | [CU-04](diagramas/uml/cu-04.puml)                                                         |
+| [CU-05 · Guardar escenario](casos-de-uso.md#guardar-el-escenario-elegido)                | [Confirmar el presupuesto](diagramas/uml/actividad-guardado.svg)       | [Transacción y respuesta](diagramas/guardar-simulacion.svg)                | [Resultado del envío](diagramas/uml/estados-guardado.svg)          | [CU-05](diagramas/uml/cu-05.puml) · [Secuencia Mermaid](diagramas/guardar-simulacion.mmd) |
+| [CU-06 · Recuperar presupuesto](casos-de-uso.md#recuperar-un-presupuesto-en-otra-visita) | [Consultar la oferta histórica](diagramas/uml/actividad-historial.svg) | [Lectura de los importes guardados](diagramas/uml/secuencia-historial.svg) | [Historial de la ficha](diagramas/uml/estados-historial.svg)       | [CU-06](diagramas/uml/cu-06.puml)                                                         |
+| [CU-07 · Revisar tarifa](casos-de-uso.md#revisar-una-tarifa-y-comprobar-su-efecto)       | [Aplicar una revisión](diagramas/uml/actividad-tarifa.svg)             | [Edición por valor leído](diagramas/uml/secuencia-tarifa.svg)              | [Resultado del comando](diagramas/uml/estados-tarifa.svg)          | [CU-07](diagramas/uml/cu-07.puml)                                                         |
+
 ### Actividad del alta
 
 ![Actividad del registro en tres calles. El comercial introduce los datos, el navegador los envía y la API valida y decide entre confirmar el alta o devolver el error al formulario.](diagramas/uml/actividad-alta.svg)
@@ -117,8 +129,8 @@ El nodo exterior representa un equipo físico. Dentro se distinguen los entornos
 
 ## Fuentes editables
 
-Los ocho diagramas nuevos se generan desde un archivo PlantUML. Cada bloque `@startuml` lleva el nombre de su SVG. Desde la raíz del proyecto, con Java y `plantuml.jar` 1.2025.4 disponible en el directorio de trabajo, el siguiente comando regenera las figuras junto a su fuente. El diagrama de secuencia reutiliza la fuente Mermaid de CU-05. [Modelo PlantUML](diagramas/uml/modelo.puml) · [Estilo de las figuras](diagramas/uml/estilo.iuml) · [Secuencia Mermaid](diagramas/guardar-simulacion.mmd) · [Referencia de notación UML 2.5.1 de OMG](https://www.omg.org/spec/UML/2.5.1)
+Las vistas generales están en `modelo.puml`. La tabla de la sección 4 enlaza las fuentes de cada caso, incluida la secuencia de CU-05 en Mermaid. Cada bloque `@startuml` lleva el nombre de su SVG. Desde la raíz del proyecto, con Java y `plantuml.jar` 1.2025.4 disponible en el directorio de trabajo, este comando regenera las figuras PlantUML junto a sus fuentes. [Modelo general](diagramas/uml/modelo.puml) · [Estilo de las figuras](diagramas/uml/estilo.iuml) · [Secuencia Mermaid](diagramas/guardar-simulacion.mmd) · [Referencia de notación UML 2.5.1 de OMG](https://www.omg.org/spec/UML/2.5.1)
 
 ```sh
-java -jar plantuml.jar -failfast2 -nometadata -charset UTF-8 -tsvg docs/diagramas/uml/modelo.puml
+java -jar plantuml.jar -failfast2 -nometadata -charset UTF-8 -tsvg "docs/diagramas/uml/*.puml"
 ```

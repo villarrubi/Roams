@@ -1,0 +1,63 @@
+@startuml secuencia-historial
+!include estilo.iuml
+title CU-06 · Recuperar la oferta de una visita anterior
+hide footbox
+boundary "Ficha del cliente" as UI
+control "API HTTP" as API
+database "store / SQLite" as DB
+participant "renderHistory" as H
+UI -> API : GET /customers/{id}
+API -> DB : read · BEGIN
+API -> DB : getCustomer y pricingTiers
+DB --> API : Tipo y tramos vigentes
+API -> DB : history(id) · unir consumo, base e impuesto
+DB --> API : Simulaciones por fecha e id descendentes
+API -> DB : Terminar la lectura con COMMIT
+API --> UI : 200 · ficha y simulaciones
+UI -> H : Dibujar en la moneda seleccionada
+alt Hay simulaciones
+  H --> UI : Fecha, consumo y desglose de cada oferta
+else Historial vacío
+  H --> UI : Aún no hay simulaciones guardadas
+end
+@enduml
+
+@startuml actividad-historial
+!include estilo.iuml
+title CU-06 · Consultar un presupuesto histórico
+start
+:Reabrir la ficha de la empresa;
+if (¿Se pudo cargar la ficha?) then (sí)
+  if (¿Hay simulaciones?) then (sí)
+    :Mostrar primero las más recientes;
+    :Localizar el escenario por fecha y consumo;
+    :Consultar su base, impuesto aplicado y total;
+  else (no)
+    :Mostrar el historial vacío de esa empresa;
+  endif
+else (no)
+  :Mostrar el error de la ficha y ofrecer Reintentar;
+endif
+stop
+@enduml
+
+@startuml estados-historial
+!include estilo.iuml
+title CU-06 · Estado de la consulta del historial
+hide empty description
+state "Consulta en la ficha" as F {
+  state "Cargando ficha" as C
+  state "Historial vacío" as V
+  state "Presupuestos visibles" as L
+  state "Error de ficha" as E
+  [*] --> C
+  C --> V : 200 [cero simulaciones]
+  C --> L : 200 [una o más]
+  C --> E : fallo al leer la ficha
+  E --> C : reintentar
+  V --> L : primer guardado confirmado en CU-05
+  L --> L : cambiar moneda / mostrar equivalentes
+}
+[*] --> F
+F --> [*] : cerrar ficha
+@enduml

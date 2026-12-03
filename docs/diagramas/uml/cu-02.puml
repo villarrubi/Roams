@@ -1,0 +1,69 @@
+@startuml secuencia-busqueda
+!include estilo.iuml
+title CU-02 · Del término de búsqueda a la ficha
+hide footbox
+actor Comercial as C
+boundary "Directorio y ficha" as UI
+control "API HTTP" as API
+database "store / SQLite" as DB
+C -> UI : Escribir «Boreal»
+UI -> UI : Cancelar consulta anterior\ny esperar 180 ms sin cambios
+UI -> API : GET /customers?q=Boreal
+API -> DB : search · nombre parcial o identificador exacto
+DB --> API : Lista de empresas
+API --> UI : 200 · lista
+alt Hay resultados
+  UI --> C : Mostrar las empresas encontradas
+  C -> UI : Elegir una empresa por su id
+  UI -> API : GET /catalog al navegar
+  API --> UI : Catálogo
+  UI -> API : GET /customers/{id}
+  API -> DB : read · cliente, tramos e historial
+  DB --> API : Ficha
+  API --> UI : 200 · detalle del cliente
+  UI --> C : Mostrar la empresa seleccionada
+else Lista vacía
+  UI --> C : Sin coincidencias para «Boreal»
+end
+@enduml
+
+@startuml actividad-busqueda
+!include estilo.iuml
+title CU-02 · Localizar la empresa correcta
+start
+:Introducir un nombre parcial o\nun identificador fiscal completo;
+:Esperar la pausa de escritura\ny consultar el directorio;
+if (¿Se recibió la lista?) then (sí)
+  if (¿Hay coincidencias?) then (sí)
+    :Seleccionar la razón social;
+    :Abrir la ficha por su id;
+  else (no)
+    :Mostrar el estado vacío según el término\ny permitir cambiar la búsqueda;
+  endif
+else (no)
+  :Ofrecer Reintentar para\nla misma consulta;
+endif
+stop
+@enduml
+
+@startuml estados-busqueda
+!include estilo.iuml
+title CU-02 · Resultados visibles en el directorio
+hide empty description
+state "Directorio abierto" as D {
+  state "Cargando empresas" as C
+  state "Lista de resultados" as L
+  state "Sin coincidencias" as V
+  state "Cartera vacía" as N
+  state "Error de consulta" as E
+  [*] --> C
+  C --> L : lista con empresas
+  C --> V : lista vacía [hay término]
+  C --> N : lista vacía [sin término]
+  C --> E : fallo de la consulta activa
+  E --> C : reintentar
+}
+[*] --> D
+D --> C : editar la búsqueda
+L --> [*] : seleccionar una empresa
+@enduml

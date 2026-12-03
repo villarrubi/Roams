@@ -1,0 +1,59 @@
+@startuml secuencia-simulacion
+!include estilo.iuml
+title CU-03 · Comparar dos consumos en la ficha
+hide footbox
+actor Comercial as C
+boundary "Simulador" as UI
+participant "shared/billing.js" as Calc
+participant "formatMoney" as F
+loop Para cada ajuste de consumo
+  C -> UI : Ajustar usuarios, GB o llamadas
+  UI -> UI : renderEstimate recoge el consumo
+  UI -> Calc : calculateInvoice(consumo, tipo, tramos)
+  alt Consumo válido
+    Calc -> Calc : Sumar tramos y redondear el impuesto
+    Calc --> UI : Base, impuesto y total en céntimos
+    UI -> F : Formatear cada importe en la moneda elegida
+    F --> UI : Importes para mostrar
+    UI --> C : En EUR, 10 usuarios → 120 €, 15 → 168 €
+  else Consumo inválido
+    Calc --> UI : FieldError con el campo
+    UI --> C : Mostrar guiones en el desglose
+  end
+end
+@enduml
+
+@startuml actividad-simulacion
+!include estilo.iuml
+title CU-03 · Comparar escenarios antes del guardado
+start
+:Abrir la ficha con la tarifa del plan\ny el impuesto del país;
+repeat
+  :Introducir usuarios, GB y llamadas;
+  if (¿Consumo válido?) then (sí)
+    :Repartir los usuarios por tramos;
+    :Sumar la base, aplicar el impuesto\ny mostrar el total mensual;
+  else (no)
+    :Mostrar el desglose con guiones\ny permitir la corrección;
+  endif
+repeat while (¿Probar otro consumo?) is (sí) not (no)
+:Terminar la comparación;
+stop
+@enduml
+
+@startuml estados-simulacion
+!include estilo.iuml
+title CU-03 · Validez de la vista previa
+hide empty description
+state "Ficha abierta" as F {
+  state "Presupuesto calculado" as V
+  state "Desglose con guiones" as I
+  [*] --> V
+  V --> V : editar [válido] / recalcular
+  V --> I : editar [inválido]
+  I --> I : editar [sigue inválido]
+  I --> V : corregir [válido] / recalcular
+}
+[*] --> F
+F --> [*] : salir de la ficha
+@enduml

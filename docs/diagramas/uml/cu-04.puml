@@ -1,0 +1,68 @@
+@startuml estados-divisas
+!include estilo.iuml
+title CU-04 · Disponibilidad de divisas en una ficha
+hide empty description
+state "Ficha abierta" as Ficha {
+  state "Cargando cotizaciones" as Carga
+  state "Todas disponibles" as Todas
+  state "Disponibilidad parcial" as Parcial
+  state "Solo EUR" as Euro
+  [*] --> Carga
+  Carga --> Todas : carga terminada [USD y GBP válidas]
+  Carga --> Parcial : carga terminada [una de las dos válida]
+  Carga --> Euro : carga terminada [ninguna válida]
+  Parcial --> Carga : pulsar Reintentar
+  Euro --> Carga : pulsar Reintentar
+}
+[*] --> Ficha
+Ficha --> [*] : salir de la ficha
+@enduml
+
+@startuml secuencia-divisas
+!include estilo.iuml
+title CU-04 · Cargar el cambio y convertir un presupuesto
+hide footbox
+actor Comercial as C
+boundary "Simulador e historial" as UI
+participant "currency.js" as FX
+participant "ExchangeRate-API" as P
+participant "shared/billing.js" as B
+UI -> FX : getRates(monedas, señal)
+alt Caché completa y vigente
+  FX --> UI : Tipos ya cargados
+else Se necesitan cotizaciones
+  FX -> P : GET /v6/latest/EUR
+  alt Respuesta válida, completa o parcial
+    P --> FX : Cotizaciones recibidas con base EUR
+    FX --> UI : EUR y cotizaciones válidas del catálogo
+  else Fallo o respuesta no utilizable
+    FX --> UI : Error de consulta
+    UI -> UI : Usar EUR y ofrecer Reintentar
+  end
+end
+opt USD disponible
+  C -> UI : Seleccionar USD
+  UI -> FX : formatMoney para cada importe en pantalla
+  FX -> B : convertCents(16800, 1.10, 2) para el total
+  B --> FX : 18480 centavos
+  FX --> UI : 184,80 USD
+  UI --> C : Vista previa e historial en USD
+end
+@enduml
+
+@startuml actividad-divisas
+!include estilo.iuml
+title CU-04 · Consultar el equivalente en otra moneda
+start
+:Mostrar la ficha en EUR;
+:Recuperar los tipos de la caché vigente\no consultar al proveedor;
+:Habilitar las monedas con cotización válida;
+if (¿Está disponible la divisa deseada?) then (sí)
+  :Elegir la moneda y convertir desde EUR;
+  :Mostrar base, impuesto y total en la vista previa\ny en cada entrada del historial;
+else (no)
+  :Indicar qué cotizaciones faltan;
+  :Elegir EUR, otra moneda disponible\no Reintentar la consulta;
+endif
+stop
+@enduml

@@ -1,0 +1,67 @@
+@startuml secuencia-tarifa
+!include estilo.iuml
+title CU-07 · Revisar el precio de un tramo
+hide footbox
+actor Operador as O
+participant "Comando parametro" as CLI
+participant "store / catalog.js" as S
+database "SQLite" as DB
+O -> DB : Consultar el tramo del plan Equipo
+DB --> O : Desde el usuario 6, 900 céntimos
+O -> CLI : Pedir cambio de 900 a 850 para ese tramo
+CLI -> S : updateParameter(tabla, clave, campo, 900, 850)
+S -> DB : Consultar las columnas y su clave
+S -> DB : UPDATE por clave completa y valor leído
+alt Una fila modificada
+  DB --> S : changes = 1
+  S --> CLI : true
+  CLI --> O : Cambio guardado (salida 0)
+else Fila ausente o precio ya cambiado
+  DB --> S : changes = 0
+  S --> CLI : false
+  CLI --> O : Conflicto (salida 2)
+else Fallo de ejecución o bloqueo
+  S --> CLI : Excepción
+  CLI --> O : Motivo del error (salida 1)
+end
+@enduml
+
+@startuml actividad-tarifa
+!include estilo.iuml
+title CU-07 · Aplicar una revisión sin perder otra edición
+start
+:Leer la tarifa, el umbral y el precio vigente;
+:Elegir el nuevo precio del tramo;
+:Ejecutar el comando con la clave completa,\nel valor leído y el nuevo;
+if (¿Se pudo ejecutar la actualización?) then (sí)
+  if (¿Se modificó una fila?) then (sí)
+    :Abrir la ficha y calcular con el nuevo precio;
+    :Contrastar la nueva vista previa\ncon el desglose histórico;
+  else (no)
+    :Consultar de nuevo el tramo y decidir\nsi todavía procede la revisión;
+  endif
+else (no)
+  :Revisar el error o esperar a que se libere la base;
+endif
+stop
+@enduml
+
+@startuml estados-tarifa
+!include estilo.iuml
+title CU-07 · Resultado de una ejecución del editor
+hide empty description
+state "Edición solicitada" as Inicio
+state "Actualización condicional" as Editar
+state "Cambio confirmado" as OK
+state "Conflicto" as Conf
+state "Fallo de ejecución" as Error
+[*] --> Inicio
+Inicio --> Editar : argumentos y base disponibles
+Inicio --> Error : argumentos insuficientes o fallo de apertura
+Editar --> OK : una fila modificada
+Editar --> Conf : cero filas modificadas
+Editar --> Error : clave inválida, bloqueo u otro fallo
+OK --> [*] : salida 0
+Conf --> [*] : salida 2
+Error --> [*] : salida 1
+@enduml

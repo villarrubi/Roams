@@ -2,7 +2,7 @@
 
 Taller Boreal pide dos precios mensuales, uno para 10 usuarios y otro para 15. El **comercial** prepara ambos durante la llamada y guarda el que el cliente quiere retomar. Los casos CU-01 a CU-06 permiten reproducir esa conversación con los dos servicios en marcha, el catálogo inicial y una cartera de pruebas vacía. En CU-07 interviene el **operador** que mantiene los precios en SQLite. [Arranque local](../README.md#arranque-local) · [Criterios de aceptación](../ai-workspace/SPECS.md#6-criterios-de-aceptación)
 
-Para seguir una operación en el código, el mapa de colaboración identifica los módulos, el objeto de persistencia y sus dependencias. Para seguirla en el tiempo, la secuencia del guardado muestra las llamadas desde el formulario hasta la confirmación o la reversión en SQLite. [Mapa de colaboración](arquitectura.md#quién-llama-a-quién) · [Secuencia del guardado](#del-formulario-a-la-transacción)
+Cada caso incluye la secuencia de llamadas y enlaces a su actividad y sus estados. La memoria UML permite abrir cualquiera de las tres vistas desde una sola tabla. [Diagramas de CU-01 a CU-07](modelo-uml.md#4-modelo-de-comportamiento) · [Mapa de colaboración entre módulos](arquitectura.md#quién-llama-a-quién)
 
 ## Registrar una empresa
 
@@ -15,6 +15,10 @@ Para seguir una operación en el código, el mapa de colaboración identifica lo
 **Cómo comprobar un rechazo.** En el paso 2, prueba primero con `422 260 209`. Al enviar, el formulario señala el error de control junto al identificador y conserva los datos introducidos. Corrige el último dígito y vuelve a enviar. En el directorio debe aparecer una sola alta. Para España se puede repetir el contraste con el NIF de entidad `B12345674` (válido) y `B12345675` (control incorrecto). [Ejemplos fiscales de la especificación](../ai-workspace/SPECS.md#7-decisiones-de-la-primera-versión) · [Pruebas de alta por HTTP](../tests/api.test.js)
 
 ### Del país elegido a la fila de cliente
+
+![CU-01. La API elige el esquema fiscal del país, valida la identificación y confirma el alta o devuelve un error en el campo.](diagramas/uml/secuencia-alta.svg)
+
+El rechazo del SIREN devuelve el control al formulario. Al corregirlo, el comercial inicia otro envío con los datos que ya había introducido. [Actividad del alta](diagramas/uml/actividad-alta.svg) · [Estados del formulario](diagramas/uml/estados-alta.svg)
 
 1. Al abrir el alta, `showRegistration` recibe los países y planes del catálogo. Seleccionar Francia hace que `showHint` muestre su `taxIdHint`. Al pulsar el botón, `request('/customers', { body })` serializa los cinco campos. El navegador envía el código `FR` y el nombre del plan `Esencial`. [Formulario](../frontend/customers/registration.js) · [Cliente HTTP](../frontend/api.js)
 2. La API lee el JSON y llama a `readCustomer(body, store)` dentro de `store.write`. `store.country('FR')` proporciona el esquema `FR_SIREN`. Con ese esquema, `validateTaxId` quita los espacios, exige nueve cifras y comprueba el control Luhn. Para un país con `ES_NIF`, la misma función deriva el control esperado del tipo de documento. Después se comprueban el correo y la existencia del plan. [Validación de la petición](../backend/validation.js) · [Algoritmos fiscales](../shared/tax-id.js)
@@ -31,6 +35,10 @@ Para seguir una operación en el código, el mapa de colaboración identifica lo
 **Si la lista está vacía.** Con el buscador vacío se listan todas las empresas. **Todavía no hay empresas** invita a registrar la primera. **Sin coincidencias** indica que conviene cambiar la consulta o borrarla. Si aparece **Error al cargar las empresas**, pulsa **Reintentar** para repetir la misma búsqueda. [Pruebas del buscador y de recuperación en el navegador](../tests/e2e/comercial.spec.js)
 
 ### Cómo llega la búsqueda correcta a la ficha
+
+![CU-02. El directorio busca por término y abre por id la ficha del resultado seleccionado.](diagramas/uml/secuencia-busqueda.svg)
+
+La respuesta del buscador contiene una lista. La ficha y su historial se cargan en una segunda consulta cuando el comercial elige una empresa. [Actividad de búsqueda](diagramas/uml/actividad-busqueda.svg) · [Estados del directorio](diagramas/uml/estados-busqueda.svg)
 
 `showDirectory` cancela la petición anterior en cuanto cambia el texto y programa la siguiente búsqueda tras 180 ms sin teclear. Cada petición tiene su propio `AbortController`. Antes de pintar los resultados, `search` comprueba esa señal. Así, una respuesta lenta a «Bor» pierde su turno si el comercial ya ha escrito «Boreal». [Directorio y cancelación](../frontend/customers/directory.js)
 
@@ -51,6 +59,10 @@ Las cinco plazas adicionales entran a 8 € cada una. La diferencia mensual es d
 
 ### Qué ejecuta el navegador al mover el control
 
+![CU-03. Cada ajuste llama al cálculo compartido y convierte los importes para presentarlos. Un consumo inválido deja el desglose con guiones.](diagramas/uml/secuencia-simulacion.svg)
+
+La vuelta del bucle representa otro consumo que el comercial puede comparar durante la llamada. [Actividad de comparación](diagramas/uml/actividad-simulacion.svg) · [Estados de la vista previa](diagramas/uml/estados-simulacion.svg)
+
 `showSimulator` sincroniza el deslizador con el campo numérico. El evento `input` llega a `renderEstimate`, que reúne `activeUsers`, `storageGb` y `apiCalls` en un objeto y llama a `calculateInvoice(usage, customer.taxRate, customer.pricingTiers)`. La interacción se resuelve en memoria con la tarifa cargada al abrir la ficha. Esto permite mover el control varias veces antes de enviar el escenario elegido. [Eventos y vista previa](../frontend/simulations/simulator.js)
 
 Para inspeccionar las cantidades, sigue las variables de `calculateInvoice`. En el caso de 15 usuarios, `tieredBaseCents` suma `10 × 1000 + 5 × 800 = 14000` céntimos. `roundedProduct(14000, 0.20)` calcula `taxCents = 2800` sobre la base completa. La función devuelve `{ baseCents: 14000, taxCents: 2800, totalCents: 16800 }` y el simulador entrega esos valores a `formatMoney`. El dominio también valida los GB y las llamadas antes de devolver el resultado. [Cálculo y redondeo](../shared/billing.js) · [Reglas por tramo](facturacion.md)
@@ -62,6 +74,10 @@ Para inspeccionar las cantidades, sigue las variables de `calculateInvoice`. En 
 **Si falta el cambio.** Durante la carga se puede calcular y guardar en EUR. Si solo llega la cotización USD, se habilita esa moneda y aparece **Cambio no disponible para GBP**. Si falla la consulta completa, el comercial puede terminar el presupuesto en EUR o pulsar **Reintentar** para recuperar las cotizaciones. [Prueba de carga, fallo y recuperación parcial](../tests/e2e/comercial.spec.js)
 
 ### De los céntimos originales al importe en pantalla
+
+![CU-04. El navegador carga las cotizaciones vigentes o consulta al proveedor y convierte los importes de la vista previa y del historial.](diagramas/uml/secuencia-divisas.svg)
+
+Si el proveedor entrega USD y falta GBP, el comercial puede consultar la oferta en dólares mientras sigue disponible el reintento para la libra. [Actividad de conversión](diagramas/uml/actividad-divisas.svg) · [Estados de las cotizaciones](diagramas/uml/estados-divisas.svg)
 
 La ficha empieza con `rates = { EUR: 1 }`. `loadRates` llama a `getRates(currencies, signal)` desde el navegador. Si necesita consultar al proveedor, exige una respuesta con base EUR y conserva las cotizaciones positivas y finitas de las monedas del catálogo. Si recibió todas y conoce la próxima actualización del proveedor, puede reutilizarlas al volver a abrir la ficha antes de ese instante. Una respuesta parcial permite reintentar las cotizaciones que faltan. [Carga y vigencia de las cotizaciones](../frontend/simulations/currency.js)
 
@@ -79,7 +95,7 @@ Al seleccionar USD, `renderPrices` vuelve a dibujar la vista previa y el histori
 
 ![Diagrama de secuencia del guardado. El simulador envía el consumo y la base y el tipo previstos. La API recalcula en una transacción. SQLite confirma el presupuesto si coincide o revierte la operación si el comercial debe revisar el precio.](diagramas/guardar-simulacion.svg)
 
-Las flechas continuas son llamadas y las discontinuas son respuestas. La llamada de la API a `write` reserva el turno de escritura antes de leer los precios. Las dos ramas del recuadro corresponden a dos resultados posibles del mismo envío desde la ficha. [Ampliar la secuencia](diagramas/guardar-simulacion.svg) · [Fuente Mermaid](diagramas/guardar-simulacion.mmd)
+Las flechas continuas son llamadas y las discontinuas son respuestas. La llamada de la API a `write` reserva el turno de escritura antes de leer los precios. Las dos ramas del recuadro corresponden a dos resultados posibles del mismo envío desde la ficha. [Actividad de guardado](diagramas/uml/actividad-guardado.svg) · [Estados del envío](diagramas/uml/estados-guardado.svg) · [Ampliar la secuencia](diagramas/guardar-simulacion.svg) · [Fuente Mermaid](diagramas/guardar-simulacion.mmd)
 
 **Qué se envía.** Si SQLite asignó a Taller Boreal el `id` 7, el cuerpo de `POST /simulations` para el ejemplo es el siguiente. `expectedQuote` expresa lo que se mostró al comercial. Es opcional en el contrato HTTP y el formulario lo incluye en cada envío.
 
@@ -117,6 +133,10 @@ El contrato detalla los errores de guardado. Las pruebas reproducen el conflicto
 
 ### Cómo conviven el precio vigente y el histórico
 
+![CU-06. La API lee las condiciones actuales del cliente y los importes históricos dentro de una transacción. La ficha muestra las entradas o el historial vacío.](diagramas/uml/secuencia-historial.svg)
+
+La ficha puede cargar correctamente y devolver cero simulaciones. Si falla la consulta, el comercial recibe un error y puede reintentar. [Actividad de consulta](diagramas/uml/actividad-historial.svg) · [Estados del historial](diagramas/uml/estados-historial.svg)
+
 `GET /customers/{id}` ejecuta `customerWithPricing` y `store.history(id)` dentro de una misma transacción de lectura. La primera llamada obtiene las condiciones actuales del plan y del país. La segunda filtra `simulations` por cliente, une dos veces `simulation_amounts` para recuperar los conceptos `base` y `tax`, y suma ambas cantidades para reconstruir `totalCents`. Ordena por `createdAt DESC, id DESC` para desempatar dos guardados del mismo instante. [Lectura de la ficha](../backend/api.js) · [Consulta del historial](base-de-datos.md#consultar-el-historial-de-un-cliente)
 
 `showCustomer` entrega ambas partes de la respuesta al simulador. `renderEstimate` usa el tipo y los tramos vigentes de la ficha. `renderHistory` recorre las filas guardadas y muestra **el tipo y los importes de cada fila**. Así se puede comparar la oferta de la llamada anterior con lo que costaría hoy el mismo consumo. [Ficha y simulador](../frontend/customers/detail.js) · [Lectura de cada entrada](../frontend/simulations/history.js)
@@ -131,6 +151,10 @@ El contrato detalla los errores de guardado. Las pruebas reproducen el conflicto
 **Si coinciden dos operadores.** Si ambos leyeron 900 céntimos y el primero ya confirmó 850, el comando de edición del segundo devuelve un conflicto (código de salida `2`). El segundo consulta el precio vigente antes de decidir si aún procede su cambio. [Edición con control de concurrencia](parametria.md#editar-un-valor-con-control-de-concurrencia) · [Prueba de dos ediciones simultáneas](../tests/concurrency.test.js)
 
 ### Cómo se coordina el operador con una ficha abierta
+
+![CU-07. El editor compara el valor leído antes de actualizar la fila. El número de filas afectadas distingue la confirmación del conflicto.](diagramas/uml/secuencia-tarifa.svg)
+
+La ejecución termina con un código que el operador puede comprobar en la terminal. Después de un conflicto, otra ejecución puede partir del precio recién consultado. [Actividad de mantenimiento](diagramas/uml/actividad-tarifa.svg) · [Estados de la edición](diagramas/uml/estados-tarifa.svg)
 
 `editParameter`, el punto de entrada de `npm run parametro`, abre otra conexión al mismo archivo SQLite. Entrega a `store.updateParameter` la tabla, la clave, el campo, el valor leído y el nuevo. Para este tramo, `updateCatalogValue` identifica la fila por `tariffId` y `fromUser = 6`. La actualización exige además `unitCents = 900` y asigna `850` en esa misma sentencia. Una fila modificada confirma la edición. Cero filas indican que hay que volver a consultar el dato. [Comando de edición](../backend/edit-parameter.js) · [Actualización condicional](../backend/catalog.js)
 

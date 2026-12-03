@@ -1,0 +1,50 @@
+@startuml actividad-guardado
+!include estilo.iuml
+title CU-05 · Guardar el precio que revisó el comercial
+start
+:Enviar un consumo válido, cliente y expectedQuote;
+:Validar la petición;
+if (¿Se obtiene el turno de escritura?) then (sí)
+  :Leer tarifa e impuesto y calcular\nel presupuesto dentro de la transacción;
+  if (¿Coinciden la base y el tipo?) then (sí)
+    :Insertar consumo, base e impuesto;
+    if (¿Escritura completa?) then (sí)
+      :Confirmar y devolver 201;
+      :Añadir al historial la simulación recibida;
+    else (no)
+      :Revertir la escritura y comunicar el error;
+    endif
+  else (no)
+    :Revertir y devolver 409;
+    :Recargar la ficha y pedir que se revise\nel precio para el mismo consumo;
+  endif
+else (se agota la espera)
+  :Devolver 503 con Retry-After de un segundo;
+endif
+stop
+@enduml
+
+@startuml estados-guardado
+!include estilo.iuml
+title CU-05 · Resultado de un intento desde la ficha
+hide empty description
+state "Vista previa lista" as Lista
+state "Guardando" as Envio
+state "Confirmación recibida" as OK
+state "Actualizando el precio" as Recarga
+state "Pendiente de revisión" as Revisar
+state "Error al guardar" as Error
+state "Resultado desconocido" as Dudoso
+[*] --> Lista
+Lista --> Envio : pulsar Guardar
+Envio --> OK : 201 / añadir al historial
+Envio --> Recarga : 409 en pricing
+Recarga --> Revisar : ficha actualizada
+Recarga --> Error : falla la actualización
+Envio --> Error : rechazo o base ocupada
+Envio --> Dudoso : se pierde la respuesta
+Revisar --> Envio : aceptar y volver a guardar
+Error --> Envio : corregir o reintentar
+OK --> [*]
+Dudoso --> [*] : consultar historial en CU-06
+@enduml

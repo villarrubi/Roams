@@ -188,53 +188,6 @@ S1 -- D1
 S2 -- D2
 @enduml
 
-@startuml actividad-alta
-!include estilo.iuml
-title CU-01 · Un intento de alta
-|Comercial|
-start
-:Introducir empresa, país, identificador,\ncorreo y plan;
-|Navegador|
-:Enviar los cinco campos\nmediante POST /customers;
-|API y SQLite|
-:Leer el JSON y abrir\nla transacción de escritura;
-:Comprobar el país y su esquema,\nel identificador, el correo y el plan;
-if (¿Alta válida?) then (sí)
-  :Insertar la empresa con el id del plan\ny confirmar la transacción;
-  |Navegador|
-  :Recibir 201 con el id\ny abrir la ficha;
-  stop
-else (no)
-  |API y SQLite|
-  :Revertir la transacción\ny devolver 422 con campo y motivo;
-  |Navegador|
-  :Marcar el campo y conservar\nlos valores del formulario;
-  |Comercial|
-  :Revisar el dato para el siguiente intento;
-  stop
-endif
-@enduml
-
-@startuml estados-divisas
-!include estilo.iuml
-title CU-04 · Disponibilidad de divisas en una ficha
-hide empty description
-state "Ficha abierta" as Ficha {
-  state "Cargando cotizaciones" as Carga
-  state "Todas disponibles" as Todas
-  state "Disponibilidad parcial" as Parcial
-  state "Solo EUR" as Euro
-  [*] --> Carga
-  Carga --> Todas : carga terminada [USD y GBP válidas]
-  Carga --> Parcial : carga terminada [una de las dos válida]
-  Carga --> Euro : carga terminada [ninguna válida]
-  Parcial --> Carga : pulsar Reintentar
-  Euro --> Carga : pulsar Reintentar
-}
-[*] --> Ficha
-Ficha --> [*] : salir de la ficha
-@enduml
-
 @startuml componentes
 !include estilo.iuml
 title Componentes y contratos

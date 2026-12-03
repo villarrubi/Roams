@@ -1,0 +1,72 @@
+@startuml actividad-alta
+!include estilo.iuml
+title CU-01 · Un intento de alta
+|Comercial|
+start
+:Introducir empresa, país, identificador,\ncorreo y plan;
+|Navegador|
+:Enviar los cinco campos\nmediante POST /customers;
+|API y SQLite|
+:Leer el JSON y abrir\nla transacción de escritura;
+:Comprobar el país y su esquema,\nel identificador, el correo y el plan;
+if (¿Alta válida?) then (sí)
+  :Insertar la empresa con el id del plan\ny confirmar la transacción;
+  |Navegador|
+  :Recibir 201 con el id\ny abrir la ficha;
+  stop
+else (no)
+  |API y SQLite|
+  :Revertir la transacción\ny devolver 422 con campo y motivo;
+  |Navegador|
+  :Marcar el campo y conservar\nlos valores del formulario;
+  |Comercial|
+  :Revisar el dato para el siguiente intento;
+  stop
+endif
+@enduml
+
+@startuml secuencia-alta
+!include estilo.iuml
+title CU-01 · Registrar una empresa
+hide footbox
+actor Comercial as C
+boundary "Formulario de alta" as UI
+control "API y validación" as API
+participant "shared/tax-id.js" as Fiscal
+database "store / SQLite" as DB
+C -> UI : Registrar Taller Boreal (FR)
+UI -> API : POST /customers · cinco campos
+API -> DB : write · BEGIN IMMEDIATE\nConsultar país y esquema
+DB --> API : FR_SIREN y tipo configurado
+API -> Fiscal : validateTaxId(entrada, FR_SIREN)
+alt SIREN válido y restantes datos correctos
+  Fiscal --> API : 422260208
+  API -> DB : Resolver plan, insertar y confirmar
+  DB --> API : Cliente con id
+  API --> UI : 201 · cliente
+  UI --> C : Abrir la ficha creada
+else Control incorrecto
+  Fiscal --> API : FieldError en taxId
+  API -> DB : Revertir la transacción
+  API --> UI : 422 · campo y motivo
+  UI --> C : Señalar el identificador para corregirlo
+end
+@enduml
+
+@startuml estados-alta
+!include estilo.iuml
+title CU-01 · Estado del formulario de alta
+hide empty description
+state "Formulario abierto" as Formulario {
+  state "Edición" as E
+  state "Esperando respuesta" as P
+  state "Error visible" as R
+  [*] --> E
+  E --> P : enviar [controles válidos]
+  P --> R : rechazo o fallo de conexión
+  R --> P : reenviar [controles válidos]
+}
+[*] --> Formulario
+P --> [*] : 201 / abrir ficha
+Formulario --> [*] : abandonar el formulario
+@enduml
