@@ -1,0 +1,124 @@
+# SaaS-O-Matic · Memoria de análisis y diseño UML
+
+Taller Boreal pregunta cuánto costarán 15 plazas. El comercial calcula 168 €, guarda la oferta y la recupera después de que cambie la tarifa. El problema de diseño es mantener simultáneamente el **precio vigente del plan** y el **precio que se ofreció al cliente**. Esta memoria sigue ambos datos desde el requisito hasta su representación en SQLite y su prueba.
+
+| Pregunta                                                                  | Vista del sistema                                                                                   |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| ¿Qué conceptos tienen identidad y qué relaciones deben cumplirse?         | [Clases del dominio](#1-clases-del-dominio) y [objetos de un caso concreto](#2-diagrama-de-objetos) |
+| ¿Quién usa el sistema y para qué?                                         | [Actores y casos de uso](#3-actores-y-casos-de-uso)                                                 |
+| ¿Qué hace cada participante y qué ocurre si algo falla?                   | [Actividad, secuencia y estados](#4-modelo-de-comportamiento)                                       |
+| ¿Qué clases existen en la implementación y cómo se conectan los procesos? | [Clases de diseño, componentes y despliegue](#5-realización-del-modelo-en-javascript)               |
+| ¿Cómo se demuestra que se cumple cada requisito?                          | [Trazabilidad con las pruebas](#6-trazabilidad-con-las-pruebas)                                     |
+
+## 1. Clases del dominio
+
+![Clases del dominio. Cada empresa contrata un plan y tributa en un país. El plan aplica una tarifa compuesta por tramos. Cada simulación guardada conserva su propio desglose.](diagramas/uml/clases-dominio.svg)
+
+**Cómo leer las relaciones.** La multiplicidad se lee en el extremo de destino. Desde `Plan` hacia `Tarifa`, el `1` indica que cada plan aplica una tarifa. En sentido inverso, `0..*` permite que una tarifa esté preparada antes de asignarla a ningún plan y que después la compartan varios. El rombo relleno señala el propietario de una composición. Un `Tramo` pertenece a su `Tarifa` y un `Desglose` pertenece a la `Simulación` en la que se fijó. La barra en `/total` identifica un atributo derivado. [Ampliar el diagrama de clases](diagramas/uml/clases-dominio.svg)
+
+**Responsabilidades.** La empresa aporta datos de identificación y contacto. Su país determina el esquema que valida el identificador, el tipo impositivo vigente y la moneda principal. Su plan conduce a la tarifa. Al guardar, la simulación adquiere identidad y fecha propias, conserva el consumo y copia el tipo efectivamente aplicado. Esta copia permite que una revisión del impuesto del país afecte al próximo cálculo y que el comercial siga viendo el impuesto original en el historial.
+
+La clase de valor `Cotización` tiene EUR como origen y una moneda de destino. Su operación devuelve unidades menores de esa moneda. Con USD a 1,10 por euro y dos decimales, 16.800 céntimos se convierten en 18.480 centavos. Distintas fichas pueden cargar tipos diferentes para USD. Cada ficha mantiene su cotización en memoria y la aplica también al presentar los importes históricos. [Conversión y vigencia](../frontend/simulations/currency.js)
+
+### Invariantes y correspondencia con los datos
+
+| Regla que debe cumplirse                                                                                                                                    | Cómo se realiza                                                                                                                                                                                                           |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cada tarifa contiene al menos un tramo. El primero empieza en 1 y los siguientes tienen inicios distintos y crecientes.                                     | El primer precio vive en `tariffs.firstUnitCents`. `readPricingTiers` lo une con las filas adicionales de `tariff_tiers` y ordena el resultado. Una tarifa con cero filas adicionales sigue teniendo un tramo de dominio. |
+| El precio de cada usuario es el de la franja que ocupa. Usuarios y llamadas son enteros no negativos. El almacenamiento admite decimales no negativos.      | `calculateInvoice` valida el consumo. `tieredBaseCents` cuenta los usuarios que caen en cada tramo y suma sus importes en céntimos de euro.                                                                               |
+| En una simulación confirmada, `impuesto = redondear(base × tipoAplicado)` y `total = base + impuesto`. Un empate de medio céntimo se redondea hacia arriba. | El desglose lógico tiene dos importes históricos. La API los inserta como dos filas de `simulation_amounts` en la transacción que guarda el consumo. El total se reconstruye al leer.                                     |
+| Un identificador aceptado satisface el esquema fiscal configurado para el país.                                                                             | La operación conceptual `EsquemaFiscal.validarYNormalizar` corresponde a `validateTaxId`. Devuelve el identificador normalizado o lanza `FieldError` con el campo que debe corregirse.                                    |
+
+`CéntimosEUR` representa un entero no negativo y `Decimal` expresa una cantidad como 2,5 GB o un tipo como 0,20. Las operaciones del dibujo asignan responsabilidades de negocio. En JavaScript se realizan con funciones compartidas. [Cálculo](../shared/billing.js) · [Validación fiscal](../shared/tax-id.js) · [Construcción de los tramos](../backend/catalog.js) · [Esquema y claves](base-de-datos.md)
+
+## 2. Diagrama de objetos
+
+Una clase describe qué puede existir. El siguiente diagrama muestra las **instancias que coexisten** al terminar dos guardados. Se representan los objetos necesarios para seguir la revisión del segundo tramo. Los valores monetarios del dibujo están en céntimos de euro.
+
+![Instantánea de Taller Boreal. El cliente comparte plan y tarifa entre dos ofertas. Cada simulación enlaza con un desglose diferente, de 16.800 y 17.100 céntimos.](diagramas/uml/objetos.svg)
+
+| Instante              | Cálculo para 15 usuarios en Francia con el tipo de ejemplo del 20 %             | Resultado                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Primera llamada       | Diez usuarios a 10 € y cinco a 8 €.                                             | Base 140 €, impuesto 28 €, total **168 €**. Se guarda la primera simulación.                   |
+| Revisión del catálogo | El operador cambia de 800 a 850 céntimos el tramo que empieza en el usuario 11. | La tarifa vigente ya contiene 850. El primer desglose sigue vinculado a la primera simulación. |
+| Segunda confirmación  | Diez usuarios a 10 € y cinco a 8,50 €.                                          | Base 142,50 €, impuesto 28,50 €, total **171 €**. Se guarda una segunda simulación.            |
+
+Si para reconstruir el primer total se recorriera `EmpresaCliente → Plan → Tarifa`, se obtendría el precio nuevo. El historial sigue `EmpresaCliente → Simulación → Desglose`. Ambas rutas empiezan en la misma empresa y responden a preguntas comerciales distintas. [Ampliar los objetos](diagramas/uml/objetos.svg) · [Consulta del historial](base-de-datos.md#consultar-el-historial-de-un-cliente)
+
+## 3. Actores y casos de uso
+
+![El comercial participa en CU-01 a CU-06. El operador revisa la tarifa en CU-07 y el proveedor externo aporta cotizaciones para CU-04. Comparar y guardar incluyen el cálculo en EUR.](diagramas/uml/casos-de-uso.svg)
+
+El rectángulo delimita la herramienta, incluida la edición de parámetros. El **comercial** prepara y recupera ofertas. El **operador** mantiene el catálogo mediante la herramienta local. El **proveedor de cambio** es un actor de apoyo que suministra cotizaciones. Taller Boreal es la empresa sobre la que se trabaja. Quien interactúa con la aplicación durante la llamada es el comercial.
+
+Las flechas `«include»` apuntan al comportamiento incluido. Comparar presupuestos ejecuta el cálculo en el navegador. Guardar un escenario lo ejecuta de nuevo con las condiciones que lee la API. Cambiar la divisa es una decisión del comercial y el recorrido completo puede realizarse en EUR. [Ampliar los casos de uso](diagramas/uml/casos-de-uso.svg) · [Los siete recorridos y sus alternativas](casos-de-uso.md)
+
+## 4. Modelo de comportamiento
+
+### Actividad del alta
+
+![Actividad del registro en tres calles. El comercial introduce los datos, el navegador los envía y la API valida y decide entre confirmar el alta o devolver el error al formulario.](diagramas/uml/actividad-alta.svg)
+
+Las calles asignan cada acción a su responsable. El diagrama sigue un envío que supera los controles del navegador. La decisión central se toma con el catálogo de la base. Por ejemplo, con Francia y `422 260 209`, el control del SIREN interrumpe el alta y el campo `taxId` recibe el motivo. El comercial puede corregirlo a `422 260 208` en el mismo formulario. El siguiente envío constituye otro intento. [Ampliar la actividad](diagramas/uml/actividad-alta.svg) · [Validación del alta](../backend/validation.js)
+
+### Secuencia y contrato de guardado
+
+![Secuencia de CU-05. Dentro de la transacción, la API relee precios, calcula y compara. La coincidencia lleva a COMMIT y 201. El conflicto lleva a ROLLBACK y 409.](diagramas/guardar-simulacion.svg)
+
+| Elemento del contrato de CU-05         | Condición observable                                                                                                                                                                                      |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Precondiciones del recorrido comercial | La ficha corresponde a una empresa registrada, el consumo es válido y se ha mostrado una base y un tipo. El formulario envía ambos en `expectedQuote`.                                                    |
+| Poscondición de éxito                  | `201` identifica una nueva simulación de ese cliente. Una lectura de su ficha devuelve ese identificador, el consumo y el desglose confirmado.                                                            |
+| Conflicto de precio                    | Si difieren la base o el tipo, la transacción se revierte. El intento devuelve `409` en `pricing`. La interfaz vuelve a leer la ficha y conserva las cantidades para que el comercial decida si confirma. |
+| Fallo de escritura                     | Si falla la inserción de un importe, se revierte también el consumo. Si se agota la espera por el escritor, la API responde `503` con `Retry-After: 1`.                                                   |
+| Pérdida de la respuesta                | El navegador desconoce si se confirmó la transacción. El comercial consulta el historial antes de repetir el envío, porque cada guardado aceptado crea una simulación.                                    |
+
+La posición de `BEGIN IMMEDIATE` explica la garantía de CU-05. La misma transacción protege la lectura de los tramos, la comparación y las tres filas escritas. Cambiar el tramo del usuario 51 mientras se prepara una oferta de 15 plazas conserva su base. Cambiar el tramo del usuario 11 sí puede provocar el conflicto. [Ampliar la secuencia](diagramas/guardar-simulacion.svg) · [Petición y respuestas de ejemplo](casos-de-uso.md#del-formulario-a-la-transacción)
+
+### Estados de las cotizaciones
+
+![Máquina de estados de una ficha. Al terminar la carga se habilitan todas las divisas, solo algunas o únicamente EUR. Desde los dos estados incompletos se puede reintentar.](diagramas/uml/estados-divisas.svg)
+
+El sujeto de esta máquina es **la disponibilidad de cotizaciones en una ficha abierta** con el catálogo inicial EUR, USD y GBP. Los corchetes indican una condición de transición. Una respuesta con USD válido y sin GBP deja USD seleccionable y ofrece **Reintentar**. Un fallo completo vuelve a EUR. Durante una nueva consulta la ficha puede seguir mostrando los tipos que ya tenía hasta recibir el resultado. Cerrar la ficha termina este ciclo. La simulación guardada persiste en SQLite con independencia del estado de las divisas. [Ampliar los estados](diagramas/uml/estados-divisas.svg) · [Carga de tipos](../frontend/simulations/currency.js) · [Actualización del selector](../frontend/simulations/simulator.js)
+
+## 5. Realización del modelo en JavaScript
+
+### Clases de diseño y objeto de persistencia
+
+![Clases de diseño. FieldError y HttpError heredan de Error. La API recibe el objeto de persistencia, que conserva una DatabaseSync y ejecuta sentencias StatementSync.](diagramas/uml/clases-diseno.svg)
+
+Aquí los nombres corresponden a piezas del código en ejecución. `FieldError` y `HttpError` son clases de la aplicación que extienden `Error`. El triángulo hueco apunta a la superclase. `DatabaseSync` y `StatementSync` son clases de Node.js. El estereotipo `«estructura JS»` representa la forma del objeto devuelto por `openStore`. Sus métodos conservan acceso a una conexión y a las sentencias preparadas. `«módulo JS»` identifica el archivo que recibe ese objeto. En el módulo, `+` marca la función exportada y `−` la auxiliar interna.
+
+Al guardar, la ruta llama a `store.write`. Dentro de la operación usa `getCustomer`, `pricingTiers` y `addSimulation`. La clase `FieldError` permite que una regla de dominio señale el campo incorrecto. `HttpError` permite que la ruta exprese, entre otros resultados, el conflicto de precio. La interfaz recibe el estado HTTP y un objeto JSON con campo y motivo. [Ampliar las clases de diseño](diagramas/uml/clases-diseno.svg) · [API](../backend/api.js) · [Objeto de persistencia](../backend/store.js) · [Errores en el navegador](arquitectura.md#cómo-llega-un-error-al-campo-del-formulario)
+
+### Componentes e interfaces
+
+![Componentes. La interfaz consume la API REST y las cotizaciones. El navegador y la API usan el dominio compartido. La API y la herramienta de edición acceden al componente de persistencia.](diagramas/uml/componentes.svg)
+
+Los círculos representan interfaces ofrecidas y las flechas discontinuas muestran dependencias de uso. La interfaz comercial consume dos contratos independientes. El JSON de clientes y simulaciones procede de la API local. Las cotizaciones proceden del servicio externo. El cálculo de dominio se importa en el navegador y en Node.js. Por eso se puede probar con un consumo, un tipo y unos tramos fijados en la prueba. [Ampliar los componentes](diagramas/uml/componentes.svg) · [Contrato REST](api.md) · [Pruebas del dominio](../tests/domain.test.js)
+
+### Despliegue local
+
+![Despliegue. El navegador y los procesos de Vite, API y edición se ejecutan en el equipo local. La API y el editor acceden al mismo archivo SQLite. El navegador consulta el proveedor por HTTPS.](diagramas/uml/despliegue-local.svg)
+
+El nodo exterior representa un equipo físico. Dentro se distinguen los entornos de ejecución y los artefactos que alojan. En desarrollo, Vite sirve los módulos en el puerto 5173 y reenvía `/api/` a Node.js en el 3001. La API y el proceso de edición abren el mismo archivo cuando comparten `DB_PATH`. La cotización cruza el límite del equipo mediante HTTPS desde el navegador. Las conexiones entre nodos indican canales de comunicación. [Ampliar el despliegue](diagramas/uml/despliegue-local.svg) · [Configuración del proxy](../vite.config.js) · [Arranque local](../README.md#arranque-local)
+
+## 6. Trazabilidad con las pruebas
+
+| Caso de uso       | Elemento del modelo                                           | Resultado que se comprueba                                                                                                                    | Evidencia                                                                  |
+| ----------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| CU-01 · Registrar | `EmpresaCliente`, `País`, `EsquemaFiscal` y actividad de alta | Alterar el control fiscal devuelve un error en `taxId`. La corrección crea la empresa con el identificador normalizado.                       | [Validadores](../tests/domain.test.js) y [alta HTTP](../tests/api.test.js) |
+| CU-02 · Buscar    | Identidad de `EmpresaCliente`                                 | El nombre parcial y el identificador fiscal completo recuperan la misma empresa. Abrir el resultado lleva a su ficha.                         | [Búsqueda en navegador](../tests/e2e/comercial.spec.js)                    |
+| CU-03 · Comparar  | `Plan → Tarifa → Tramo`                                       | En la tarifa inicial, pasar de 10 a 11 usuarios cambia la base de 100 € a 108 €. De 50 a 51 pasa de 420 € a 425 €.                            | [Pruebas de límites](../tests/domain.test.js)                              |
+| CU-04 · Convertir | Máquina de estados y componente de cotizaciones               | Se puede guardar en EUR durante el fallo y seleccionar USD cuando vuelve su cotización aunque aún falte GBP.                                  | [Recuperación parcial](../tests/e2e/comercial.spec.js)                     |
+| CU-05 · Guardar   | Secuencia y composición `Simulación → Desglose`               | La API confirma el consumo y ambos importes juntos. Un fallo al insertar el impuesto revierte también el consumo.                             | [Integración con SQLite](../tests/api.test.js)                             |
+| CU-06 · Recuperar | Asociación de historial y objetos `anterior` y `original`     | Reabrir el archivo recupera el consumo, el tipo aplicado y los importes originales del cliente.                                               | [Reapertura de la base](../tests/api.test.js)                              |
+| CU-07 · Revisar   | `Tramo`, editor y archivo compartido                          | Si dos operadores editan el mismo precio partiendo del mismo valor, se conserva el primer cambio confirmado y el segundo recibe un conflicto. | [Concurrencia entre procesos](../tests/concurrency.test.js)                |
+
+## Fuentes editables
+
+Los ocho diagramas nuevos se generan desde un archivo PlantUML. Cada bloque `@startuml` lleva el nombre de su SVG. Desde la raíz del proyecto, con Java y `plantuml.jar` 1.2025.4 disponible en el directorio de trabajo, el siguiente comando regenera las figuras junto a su fuente. El diagrama de secuencia reutiliza la fuente Mermaid de CU-05. [Modelo PlantUML](diagramas/uml/modelo.puml) · [Estilo de las figuras](diagramas/uml/estilo.iuml) · [Secuencia Mermaid](diagramas/guardar-simulacion.mmd) · [Referencia de notación UML 2.5.1 de OMG](https://www.omg.org/spec/UML/2.5.1)
+
+```sh
+java -jar plantuml.jar -failfast2 -nometadata -charset UTF-8 -tsvg docs/diagramas/uml/modelo.puml
+```

@@ -85,4 +85,4 @@ WHERE c.id = 1
 ORDER BY s.createdAt DESC, s.id DESC;
 ```
 
-Con los datos iniciales, el ejemplo de Taller Boreal devuelve 15 usuarios, 2,5 GB, 250 llamadas, un tipo de 0,2 y los importes `14000`, `2800` y `16800`. [Caso de uso del guardado](casos-de-uso.md#guardar-y-recuperar-el-escenario-elegido)
+Con los datos iniciales, el ejemplo de Taller Boreal devuelve 15 usuarios, 2,5 GB, 250 llamadas, un tipo de 0,2 y los importes `14000`, `2800` y `16800`. [Caso de uso del guardado](casos-de-uso.md#guardar-el-escenario-elegido)

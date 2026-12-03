@@ -13,6 +13,54 @@ flowchart LR
 
 ## Componentes y responsabilidades
 
+La memoria UML relaciona las clases de negocio con las piezas de JavaScript que las realizan y sitúa los componentes en sus procesos de desarrollo. [Clases del dominio](modelo-uml.md#1-clases-del-dominio) · [Clases de diseño y despliegue](modelo-uml.md#5-realización-del-modelo-en-javascript)
+
+### Quién llama a quién
+
+![Diagrama de colaboración. Las pantallas llaman a la API por HTTP. El simulador y la API usan el cálculo compartido. La API y la validación consultan store, que mantiene una conexión DatabaseSync.](diagramas/colaboracion.svg)
+
+Las cajas identifican módulos JavaScript, un objeto y una clase. Las flechas discontinuas indican llamadas o dependencias de uso. La flecha continua indica que el manejador HTTP conserva la referencia a `store`. El rombo marca la conexión SQLite que ese objeto abre y cierra. Las firmas muestran las operaciones relevantes para los casos de uso. [Ampliar el diagrama](diagramas/colaboracion.svg) · [Fuente Mermaid](diagramas/colaboracion.mmd)
+
+**Cómo se conectan al arrancar.** `backend/server.js` llama a `openStore(filename)`. Esa función crea una instancia de `DatabaseSync`, inicializa el esquema, prepara las consultas y devuelve un objeto con métodos como `search`, `write` e `history`. Los métodos mantienen acceso a la conexión y a las sentencias preparadas mediante el cierre de la función. El servidor pasa ese objeto a `createApi(store)` una sola vez. Cada petición usa el mismo objeto hasta que se cierra el servidor y se ejecuta `store.close()`. Las pruebas pueden conectar el mismo manejador a una base temporal. [Arranque](../backend/server.js) · [Creación de store](../backend/store.js) · [Integración HTTP](../tests/api.test.js)
+
+**Quién controla una transacción.** La ruta define el trabajo en una función y se la pasa a `store.read` o `store.write`. Ambos delegan en `inTransaction(db, begin, operation)`, que abre la transacción, ejecuta la función y confirma antes de devolver su resultado. Si la función lanza una excepción, revierte la transacción activa y propaga el error hasta la ruta. Por eso la API puede usar un método para leer precios y otro para insertar el presupuesto, y responder por ambos como una sola operación. [Control de transacciones](../backend/database.js) · [Secuencia de guardado y conflicto](casos-de-uso.md#del-formulario-a-la-transacción)
+
+**Qué vive en cada pantalla.** `navigate()` crea un `AbortController` por navegación, carga `GET /catalog` y entrega el catálogo y la señal a la pantalla elegida. Al abrir una ficha, `showCustomer` carga sus datos y se los pasa a `showSimulator`. El formulario mantiene el consumo en sus controles, la ficha conserva `customer.simulations` y el simulador mantiene las cotizaciones disponibles. Al salir, la señal cancela las lecturas asociadas a esa navegación. Un guardado que ya se envió puede completarse en el servidor. El simulador comprueba la señal antes de actualizar la pantalla, y la próxima apertura recupera el resultado desde SQLite. [Navegación](../frontend/main.js) · [Ficha](../frontend/customers/detail.js) · [Simulador](../frontend/simulations/simulator.js)
+
+### Cómo llega un error al campo del formulario
+
+En este diagrama, el triángulo apunta a la clase de la que se heredan las propiedades. El manejador de `createApi` usa las dos clases de la aplicación para decidir el estado HTTP y construir el cuerpo de la respuesta.
+
+```mermaid
+classDiagram
+    direction TB
+    accTitle: Clases de error que reconoce la API
+    class Error {
+        message
+    }
+    class FieldError {
+        field
+        constructor(field, message)
+    }
+    class HttpError {
+        status
+        field
+        constructor(status, field, message)
+    }
+    FieldError --|> Error
+    HttpError --|> Error
+```
+
+| Dónde se origina                                                                                                                                     | Qué viaja hasta la siguiente capa                                                                                                                              | Qué ve el comercial                                                                                        |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `validateTaxId` lanza `FieldError` al fallar el control del SIREN. Esta clase extiende `Error` y añade `field`.                                      | La API convierte la excepción en `422` con `errors[0].field = "taxId"` y un mensaje. `request` reconstruye un `Error` en el navegador con `status` y `errors`. | `displayErrors` encuentra el campo por nombre, lo marca, le da el foco y muestra el motivo junto a él.     |
+| La comparación de la vista previa con el precio vigente lanza `HttpError`. Esta clase interna de la API extiende `Error` y añade `status` y `field`. | Tras la reversión, la API devuelve `409` en `pricing`. El manejador de envío del simulador reconoce esa combinación y llama a `refreshPricing`.                | La ficha conserva los consumos introducidos y muestra el importe recalculado para que el comercial decida. |
+| En el propio navegador, `calculateInvoice` lanza `FieldError` al recibir un número negativo de usuarios.                                             | `renderEstimate` captura la excepción en la misma llamada y usa `field` para localizar el control.                                                             | El formulario señala el problema y muestra guiones en los importes mientras el consumo sea inválido.       |
+
+El límite de proceso importa al depurar. En el backend se puede comprobar `instanceof FieldError`. En el navegador, al tratar una respuesta HTTP, se inspeccionan el estado y los campos reconstruidos del JSON. [Error de dominio](../shared/errors.js) · [Traducción a HTTP](../backend/api.js) · [Cliente HTTP](../frontend/api.js) · [Errores en pantalla](../frontend/ui.js)
+
+### Directorio del código
+
 | Pieza                  | Responsabilidad                                                                                                                                                           | Implementación                                                                |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | Navegación y pantallas | La ruta del navegador elige el directorio, el alta o la ficha. Las pantallas manejan carga, errores y formularios.                                                        | [Navegación](../frontend/main.js), [clientes](../frontend/customers/)         |
@@ -33,4 +81,4 @@ flowchart LR
 
 ## Qué ocurre al guardar
 
-La vista previa se calcula con el consumo introducido, `taxRate` y los `pricingTiers` recibidos en la ficha. Al guardar, el navegador envía el identificador del cliente y las tres cantidades de consumo. El servidor obtiene de SQLite el tipo del país y la tarifa del plan, calcula el presupuesto y guarda consumo e importes en la misma transacción. El frontend incorpora la respuesta `201` al historial. El navegador incluye la base y el tipo que acaba de mostrar. Si ya no coinciden con la parametría vigente, la API responde `409` y el comercial puede revisar el presupuesto actualizado antes de confirmar. [Contrato HTTP](api.md) · [Modelo de datos](base-de-datos.md)
+Para seguir una petición en el depurador, el punto de entrada en el navegador es el manejador `submit` de `showSimulator`. En la API es la rama `POST /simulations` de `createApi`. El diagrama de secuencia de CU-05 permite seguir las lecturas, el cálculo y la escritura hasta la respuesta que recibe la ficha. [Secuencia y ejemplo numérico](casos-de-uso.md#del-formulario-a-la-transacción) · [Contrato HTTP](api.md) · [Modelo de datos](base-de-datos.md)

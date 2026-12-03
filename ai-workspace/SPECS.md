@@ -11,6 +11,8 @@ Esta especificación recoge los requisitos del [enunciado](../Instrucciones.txt)
 3. **Preparar el presupuesto.** En la ficha se ajustan usuarios activos, almacenamiento contratado y llamadas estimadas a la API. Al mover el control de usuarios se actualizan la base mensual, el impuesto y el total en la divisa seleccionada. El comercial puede probar varios escenarios antes de elegir uno.
 4. **Guardar y recuperar.** La acción de guardar envía el consumo a la API. Tras la confirmación, el historial muestra la simulación con su fecha, consumo y resultado. Al volver a abrir la ficha se recuperan los valores guardados.
 
+Los casos de uso desarrollan este recorrido con Taller Boreal y muestran qué puede hacer el comercial si cambia el precio antes de guardar o si pierde la confirmación del envío. Incluyen también la revisión de una tarifa por el operador y su efecto en el historial. [Casos de uso y resultados esperados](../docs/casos-de-uso.md)
+
 ## 2. Cálculo de la factura mensual
 
 La unidad de cálculo es el euro. Cada usuario se factura al precio de la franja que ocupa. El plan del cliente determina la tarifa vigente en SQLite. El almacenamiento y las llamadas se registran como consumo. El catálogo inicial asigna a Esencial y Profesional la misma tarifa Estándar.

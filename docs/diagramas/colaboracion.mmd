@@ -1,0 +1,75 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: Segoe UI, sans-serif
+  themeVariables:
+    primaryColor: "#eaf5f0"
+    primaryTextColor: "#163534"
+    primaryBorderColor: "#356759"
+    lineColor: "#3d625c"
+    edgeLabelBackground: "#ffffff"
+  class:
+    nodeSpacing: 42
+    rankSpacing: 58
+---
+classDiagram
+    direction TB
+    accTitle: Colaboración entre el navegador, la API y SQLite
+    accDescr: Las pantallas envían peticiones JSON a la API. El simulador y la API llaman a calculateInvoice en su propio proceso. La validación del alta consulta el catálogo a través de store y delega el control fiscal. El objeto store mantiene una conexión DatabaseSync.
+
+    class Vistas["Pantallas · frontend"] {
+      <<módulos>>
+      showRegistration()
+      showDirectory()
+      showCustomer()
+      showSimulator()
+    }
+    class Api["backend/api.js"] {
+      <<módulo>>
+      createApi(store)
+      customerWithPricing(store, id)
+    }
+    class Dominio["shared/billing.js"] {
+      <<módulo>>
+      calculateInvoice(usage, taxRate, tiers)
+      convertCents(eurCents, rate, minorUnits)
+    }
+    class Validacion["backend/validation.js"] {
+      <<módulo>>
+      readCustomer(body, store)
+      readConsumption(body)
+    }
+    class Fiscal["shared/tax-id.js"] {
+      <<módulo>>
+      validateTaxId(taxId, scheme)
+      normalizeTaxId(taxId, scheme)
+    }
+    class Store["store · creado por openStore"] {
+      <<objeto>>
+      read(operation)
+      write(operation)
+      addCustomer(customer)
+      addSimulation(consumption, taxRate, invoice)
+      history(customerId)
+    }
+    class Conexion["DatabaseSync"] {
+      <<clase de Node.js>>
+      prepare(sql)
+      exec(sql)
+      close()
+    }
+
+    Vistas ..> Api : request() por HTTP
+    Vistas ..> Dominio : vista previa y divisas
+    Api ..> Dominio : cálculo al guardar
+    Api ..> Validacion : lee la petición
+    Api --> Store : recibe el objeto al arrancar
+    Validacion ..> Fiscal : verifica el identificador
+    Validacion ..> Store : consulta país y plan
+    Store *-- "1" Conexion : abre y cierra
+
+    style Vistas fill:#e9f2fb,stroke:#406c8c
+    style Dominio fill:#fff3dc,stroke:#86602b
+    style Fiscal fill:#fff3dc,stroke:#86602b
+    style Conexion fill:#f0edf8,stroke:#6f5b88

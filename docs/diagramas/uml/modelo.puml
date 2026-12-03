@@ -1,0 +1,279 @@
+@startuml clases-dominio
+!include estilo.iuml
+title Clases del dominio comercial
+hide circle
+hide empty members
+skinparam nodesep 42
+skinparam ranksep 44
+
+class EmpresaCliente {
+  id : Entero
+  razonSocial : Texto
+  identificadorFiscal : Texto
+  correo : Texto
+}
+class Plan {
+  id : Entero
+  nombre : Texto
+}
+class Tarifa {
+  id : Entero
+  nombre : Texto
+  +calcularBase(usuarios : Entero) : CéntimosEUR
+}
+class Tramo {
+  desdeUsuario : Entero
+  precioUnitario : CéntimosEUR
+}
+class "País" as Pais {
+  codigo : Texto
+  nombre : Texto
+  tipoVigente : Decimal
+}
+class Moneda {
+  codigo : Texto
+  decimales : Entero
+}
+class "Cotización" as Cotizacion #FFF5E1 {
+  unidadesPorEuro : Decimal
+  +convertir(importe : CéntimosEUR) : Entero
+}
+class EsquemaFiscal {
+  codigo : Texto
+  indicacion : Texto
+  +validarYNormalizar(entrada : Texto) : Texto
+}
+class "Simulación" as Simulacion #EAF2FA {
+  id : Entero
+  creadaEn : Instante
+  usuariosActivos : Entero
+  almacenamientoGB : Decimal
+  llamadasAPI : Entero
+  tipoAplicado : Decimal
+}
+class Desglose #EAF2FA {
+  base : CéntimosEUR
+  impuesto : CéntimosEUR
+  /total : CéntimosEUR
+}
+
+EmpresaCliente "0..*" -- "1" Plan : contrata
+EmpresaCliente "0..*" -- "1" Pais : tributa en
+EmpresaCliente "1" -- "0..*" Simulacion : conserva
+Plan "0..*" -- "1" Tarifa : aplica
+Tarifa "1" *-- "1..*" Tramo : define
+Pais "0..*" -- "1" Moneda : usa como principal
+Moneda "1" -- "0..*" Cotizacion : es destino de
+Pais "0..*" -- "1" EsquemaFiscal : valida con
+Simulacion "1" *-- "1" Desglose : fija al guardar
+@enduml
+
+@startuml clases-diseno
+!include estilo.iuml
+title Clases y dependencias que intervienen al guardar
+hide circle
+hide empty members
+class "backend/api.js" as API <<módulo JS>> {
+  +createApi(store)
+  -customerWithPricing(store, id)
+}
+class "Objeto devuelto por openStore" as Store <<estructura JS>> {
+  +write(operation)
+  +getCustomer(id)
+  +pricingTiers(tariffId)
+  +addSimulation(consumption, taxRate, invoice)
+}
+class DatabaseSync <<node:sqlite>> {
+  +prepare(sql) : StatementSync
+  +exec(sql)
+  +close()
+}
+class StatementSync <<node:sqlite>> {
+  +get(...params)
+  +all(...params)
+  +run(...params)
+}
+class Error <<JavaScript>> {
+  +message : String
+}
+class FieldError {
+  +field : String
+  +constructor(field, message)
+}
+class HttpError {
+  +status : Number
+  +field : String
+  +constructor(status, field, message)
+}
+API --> Store : recibe al arrancar
+Store *-- "1" DatabaseSync : mantiene abierta
+Store ..> StatementSync : ejecuta
+DatabaseSync ..> StatementSync : crea
+API ..> FieldError : captura
+API ..> HttpError : lanza y captura
+Error <|-- FieldError
+Error <|-- HttpError
+@enduml
+
+@startuml casos-de-uso
+!include estilo.iuml
+title Actores y objetivos de SaaS-O-Matic
+left to right direction
+actor Comercial as C
+actor Operador as O
+actor "Proveedor de cambio" as FX <<sistema externo>>
+rectangle "SaaS-O-Matic" {
+  usecase "CU-01\nRegistrar empresa" as Alta
+  usecase "CU-02\nBuscar y abrir ficha" as Buscar
+  usecase "CU-03\nComparar presupuestos" as Simular
+  usecase "CU-04\nConsultar otra divisa" as Convertir
+  usecase "CU-05\nGuardar escenario" as Guardar
+  usecase "CU-06\nRecuperar presupuesto" as Recuperar
+  usecase "CU-07\nRevisar tarifa" as Revisar
+  usecase "Calcular presupuesto\nen EUR" as Calcular
+}
+C -- Alta
+C -- Buscar
+C -- Simular
+C -- Convertir
+C -- Guardar
+C -- Recuperar
+O -- Revisar
+Convertir -- FX
+Simular ..> Calcular : <<include>>
+Guardar ..> Calcular : <<include>>
+@enduml
+
+@startuml objetos
+!include estilo.iuml
+title Taller Boreal después de confirmar dos presupuestos
+skinparam nodesep 34
+object "<u>boreal : EmpresaCliente</u>" as C {
+  razonSocial = "Taller Boreal"
+}
+object "<u>esencial : Plan</u>" as P {
+  nombre = "Esencial"
+}
+object "<u>estándar : Tarifa</u>" as T {
+  nombre = "Estándar"
+}
+object "<u>segundo : Tramo</u>" as Tr {
+  desdeUsuario = 11
+  precioUnitario = 850
+}
+object "<u>anterior : Simulación</u>" as S1 #EAF2FA {
+  usuariosActivos = 15
+  tipoAplicado = 0.20
+}
+object "<u>revisada : Simulación</u>" as S2 #EAF2FA {
+  usuariosActivos = 15
+  tipoAplicado = 0.20
+}
+object "<u>original : Desglose</u>" as D1 #EAF2FA {
+  base = 14000
+  impuesto = 2800
+  /total = 16800
+}
+object "<u>nuevo : Desglose</u>" as D2 #EAF2FA {
+  base = 14250
+  impuesto = 2850
+  /total = 17100
+}
+C -- P
+P -- T
+T -- Tr
+C -- S1
+C -- S2
+S1 -- D1
+S2 -- D2
+@enduml
+
+@startuml actividad-alta
+!include estilo.iuml
+title CU-01 · Un intento de alta
+|Comercial|
+start
+:Introducir empresa, país, identificador,\ncorreo y plan;
+|Navegador|
+:Enviar los cinco campos\nmediante POST /customers;
+|API y SQLite|
+:Leer el JSON y abrir\nla transacción de escritura;
+:Comprobar el país y su esquema,\nel identificador, el correo y el plan;
+if (¿Alta válida?) then (sí)
+  :Insertar la empresa con el id del plan\ny confirmar la transacción;
+  |Navegador|
+  :Recibir 201 con el id\ny abrir la ficha;
+  stop
+else (no)
+  |API y SQLite|
+  :Revertir la transacción\ny devolver 422 con campo y motivo;
+  |Navegador|
+  :Marcar el campo y conservar\nlos valores del formulario;
+  |Comercial|
+  :Revisar el dato para el siguiente intento;
+  stop
+endif
+@enduml
+
+@startuml estados-divisas
+!include estilo.iuml
+title CU-04 · Disponibilidad de divisas en una ficha
+hide empty description
+state "Ficha abierta" as Ficha {
+  state "Cargando cotizaciones" as Carga
+  state "Todas disponibles" as Todas
+  state "Disponibilidad parcial" as Parcial
+  state "Solo EUR" as Euro
+  [*] --> Carga
+  Carga --> Todas : carga terminada [USD y GBP válidas]
+  Carga --> Parcial : carga terminada [una de las dos válida]
+  Carga --> Euro : carga terminada [ninguna válida]
+  Parcial --> Carga : pulsar Reintentar
+  Euro --> Carga : pulsar Reintentar
+}
+[*] --> Ficha
+Ficha --> [*] : salir de la ficha
+@enduml
+
+@startuml componentes
+!include estilo.iuml
+title Componentes y contratos
+component "Interfaz comercial\nfrontend/" as Web
+interface "API REST\nJSON" as REST
+component "Rutas y validación\nbackend/api.js y validation.js" as API
+component "Dominio compartido\nshared/billing.js y tax-id.js" as Dominio #FFF5E1
+component "Persistencia y catálogo\nbackend/store.js y catalog.js" as Store
+component "Edición de parámetros\nbackend/edit-parameter.js" as CLI
+interface "Cotizaciones\ncon base EUR" as Rates
+component "ExchangeRate-API" as FX <<externo>>
+Web ..> REST : consume
+API - REST
+Web ..> Dominio : previsión y conversión
+API ..> Dominio : cálculo y control fiscal
+API ..> Store : consulta y transacción
+CLI ..> Store : edición condicional
+Web ..> Rates : consulta
+FX - Rates
+@enduml
+
+@startuml despliegue-local
+!include estilo.iuml
+title Despliegue de desarrollo en un equipo local
+node "Equipo del comercial" as Equipo <<device>> {
+  node "Navegador" as Browser <<executionEnvironment>> {
+    artifact "Interfaz JavaScript\ny cálculo compartido" as UI
+  }
+  node "Vite · puerto 5173" as Vite <<executionEnvironment>>
+  node "Node.js · puerto 3001" as NodeAPI <<executionEnvironment>> {
+    artifact "API, dominio y persistencia" as App
+  }
+  node "Node.js · proceso de edición" as Ed <<executionEnvironment>>
+  artifact "data/saas-o-matic.sqlite" as DB <<archivo>>
+}
+node "Servicio de cotizaciones" as Proveedor <<externo>>
+Browser -- Vite : HTTP · módulos y /api/
+Vite -- NodeAPI : HTTP · proxy sin el prefijo /api
+NodeAPI -- DB : node:sqlite
+Ed -- DB : node:sqlite
+Browser -- Proveedor : HTTPS · base EUR
+@enduml
