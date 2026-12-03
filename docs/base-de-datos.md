@@ -5,16 +5,26 @@ La API abre `data/saas-o-matic.sqlite` al arrancar desde la raíz del proyecto. 
 ## Diagrama entidad-relación
 
 ```mermaid
-erDiagram
-    currencies ||--o{ countries : "es moneda principal de"
-    tax_id_schemes ||--o{ countries : "valida identificadores de"
-    countries ||--o{ customers : "es el país de"
-    tariffs ||--o{ tariff_tiers : "cambia de precio desde"
-    tariffs ||--o{ plans : "se aplica a"
-    plans ||--o{ customers : "es elegido por"
-    customers ||--o{ simulations : "guarda"
-    simulations ||--|{ simulation_amounts : "conserva importes en EUR"
+---
+config:
+  class:
+    hideEmptyMembersBox: true
+---
+classDiagram
+    direction TB
+    currencies "1" -- "0..N" countries : es moneda principal de
+    tax_id_schemes "1" -- "0..N" countries : valida identificadores de
+    countries "1" -- "0..N" customers : es el país de
+    tariffs "1" -- "0..N" tariff_tiers : define tramos
+    tariffs "1" -- "0..N" plans : se aplica a
+    plans "1" -- "0..N" customers : es elegido por
+    customers "1" -- "0..N" simulations : guarda
+    simulations "1" -- "0..2" simulation_amounts : desglosa su importe en
 ```
+
+El número junto a cada tabla indica cuántas de sus filas pueden corresponder a una fila del otro extremo. Por ejemplo, el `1` junto a `customers` significa que cada simulación pertenece a un único cliente. El `0..N` junto a `simulations` significa que un cliente puede tener cero, una o muchas simulaciones.
+
+El `0..2` junto a `simulation_amounts` refleja lo que permite SQLite. Cada simulación admite como máximo una fila de base y una de impuesto. La API guarda ambas en la misma transacción.
 
 ## Catálogos y claves
 
