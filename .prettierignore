@@ -1,0 +1,8 @@
+referencias/
+Instrucciones.txt
+package-lock.json
+node_modules/
+dist/
+data/
+playwright-report/
+test-results/

@@ -25,3 +25,13 @@ Se agruparon las tareas pendientes en cuatro fases.
 Se acordó reunir en una guía de raíz las convenciones que se usará con los agentes al escribir y revisar código. La guía recoge el criterio sobre comentarios técnicos en español, nombres, depuración, formato y comprobaciones de calidad. La elección del formateador y del linter dependerá de los lenguajes elegidos. [Convenciones de desarrollo](../AGENTS.md)
 
 El cálculo de precios quedará aislado de HTTP y de SQLite para poder reproducir un presupuesto con sus entradas y comprobar cada importe sin arrancar servicios. En el frontend se agrupará el código por funcionalidad para poder localizar en un mismo lugar los cambios del alta, del buscador o del simulador.
+
+## 3 de diciembre de 2026 · Diseño
+
+El punto de partida fue el enunciado, la especificación con ejemplos de tramos y una ruta de cuatro fases. La petición inicial fue «necesito que nos empezamos a poner en marcha con el código». Tras una pausa, el encargo pasó a completar el roadmap, verificar el resultado y hacer un commit en español por hito. El propietario autorizó hacer público el repositorio existente al terminar.
+
+Se eligió una aplicación web local con dos procesos. Node.js 24 aporta HTTP, SQLite y un ejecutor de pruebas. Vite permite entregar el dashboard como archivos estáticos. Ambos procesos importan el cálculo de `shared/`, así que el redondeo y las validaciones de consumo se comprueban con los mismos ejemplos que utiliza el comercial. Las reglas, sus fuentes y los supuestos de catálogo figuran en la [especificación](SPECS.md).
+
+La implementación se repartió en tres piezas con un contrato común: dominio, API y frontend. Al dominio se le pidieron casos válidos y de control alterado antes de implementar cada formato. A la API se le pidió que derivase el impuesto del país y devolviese los importes efectivamente guardados. La interfaz recibió los nombres y unidades de esos campos para poder contrastar la vista previa con el historial. Las peticiones se correlacionan con un identificador generado por el servidor.
+
+Cada simulación lleva una clave foránea y conserva el consumo, el impuesto aplicado y los tres importes en céntimos. Así se puede mostrar un presupuesto histórico aunque cambie la tarifa. La conversión se hace en pantalla con la cotización disponible. Elegimos el proveedor con base EUR del enunciado porque permite consultar USD y GBP en una llamada sin credenciales.

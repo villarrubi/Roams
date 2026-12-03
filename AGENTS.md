@@ -19,3 +19,9 @@ Estas convenciones se aplican al código de la aplicación y a sus pruebas. Cons
 - Para errores de validación, devuelve el campo y el motivo que permita corregirlo. Para diagnosticar un fallo de la API, registra la operación y el identificador de petición. Excluye del registro los identificadores fiscales, los correos y los cuerpos completos de las peticiones.
 - Acompaña cada cambio de tarifas, impuestos o validación fiscal con una prueba de entradas y resultado esperado. Si cambia un límite de tramo, comprueba los valores a ambos lados. Si cambia el guardado, verifica el resultado recuperándolo desde SQLite.
 - Antes de dar un cambio por terminado, revisa el diff y ejecuta la comprobación de formato, el linter y las pruebas pertinentes. Usa los mismos comandos en local y en integración continua. Indica qué se verificó y qué queda pendiente.
+
+## Comandos del proyecto
+
+Con Node.js 24.15 o posterior de la rama 24, ejecuta `npm ci`. Prettier aplica el formato con `npm run format` y lo verifica con `npm run format:check`. Biome comprueba el código con `npm run lint`. Las configuraciones están en `.prettierrc.json` y `biome.json`.
+
+Ejecuta `npm test` para el dominio y la integración HTTP con SQLite. Para la comprobación completa, instala Chromium con `npx playwright install chromium` y ejecuta `npm run check`. El mismo comando comprueba formato, lint, pruebas, compilación web y recorrido de navegador en integración continua.
