@@ -1,10 +1,13 @@
+import { OperatorError } from '../shared/errors.js';
 import { realpathSync } from 'node:fs';
-import { isDatabaseBusy } from './database.js';
+import { reportCommandFailure } from './command.js';
 import { openStore } from './store.js';
 
 function editParameter(args) {
   if (args.length < 5) {
-    throw new Error('Uso: npm run parametro -- tabla clave [clave2] campo valorLeído valorNuevo');
+    throw new OperatorError(
+      'Uso: npm run parametro -- tabla clave [clave2] campo valorLeído valorNuevo',
+    );
   }
   const table = args[0];
   const keys = args.slice(1, -3);
@@ -28,8 +31,5 @@ function editParameter(args) {
 try {
   process.exitCode = editParameter(process.argv.slice(2));
 } catch (error) {
-  console.error(
-    isDatabaseBusy(error) ? 'La base está ocupada. Reintenta la edición.' : error.message,
-  );
-  process.exitCode = 1;
+  reportCommandFailure('No se pudo editar el parámetro.', error);
 }

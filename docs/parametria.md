@@ -1,6 +1,6 @@
 # Mantenimiento de la parametría
 
-Edita la base que abre la API con un cliente SQLite. Los valores de instalación están en el archivo de datos iniciales. Una vez creada la base, modifica sus filas para cambiar los valores vigentes. El catálogo queda disponible en `GET /catalog` y el frontend lo consulta al navegar. La facturación utiliza la tarifa del plan y el impuesto del país vigentes al guardar. [Datos iniciales](../backend/sql/seed.sql) · [Contrato del catálogo](api.md#consultar-la-parametría)
+Con cuentas personales, edita la parametría desde **Control** para conservar el autor, la confirmación y los valores del cambio. Los ejemplos SQL de esta guía sirven para bases desechables o para mantenimiento fuera del registro de la aplicación. Los valores de instalación están en el archivo de datos iniciales. Una vez creada la base, modifica sus filas para cambiar los valores vigentes. El catálogo queda disponible en `GET /catalog` y el frontend lo consulta al navegar. La facturación utiliza la tarifa del plan y el impuesto del país vigentes al guardar. [Datos iniciales](../backend/sql/seed.sql) · [Contrato del catálogo](api.md#consultar-la-parametría)
 
 Para reproducir los ejemplos en un archivo de pruebas, arranca la API con `DB_PATH` apuntando a ese archivo y abre el mismo archivo en el cliente SQLite. Los ejemplos de alta están pensados para ejecutarse una vez. Activa las claves foráneas en **cada conexión** de mantenimiento, antes de abrir una transacción.
 
@@ -12,11 +12,11 @@ PRAGMA foreign_keys;
 PRAGMA user_version;
 ```
 
-En una instalación actual, `foreign_keys` y `user_version` deben devolver `1`. Ante un error al editar varias filas, ejecuta `ROLLBACK` en la conexión antes de repetir el bloque.
+En una instalación actual, `foreign_keys` devuelve `1` y `user_version` devuelve `9`. Ante un error al editar varias filas, ejecuta `ROLLBACK` en la conexión antes de repetir el bloque. El [panel de administración](../README.md#panel-de-administración) también permite mantener la parametría y las empresas.
 
 ## Editar un valor con control de concurrencia
 
-Desde la raíz del proyecto, ejecuta `npm run parametro -- tabla clave [clave2] campo valorLeído valorNuevo` con el mismo `DB_PATH` que la API. El comando admite las seis tablas de catálogo. Para `tariff_tiers`, indica primero `tariffId` y después `fromUser`. Usa punto decimal en los impuestos y comillas para textos con espacios.
+En una base de pruebas sin cuentas personales, ejecuta `npm run parametro -- tabla clave [clave2] campo valorLeído valorNuevo` con el mismo `DB_PATH` que la API. El comando admite las seis tablas de catálogo. Para `tariff_tiers`, indica primero `tariffId` y después `fromUser`. Usa punto decimal en los impuestos y comillas para textos con espacios.
 
 El comando actualiza el campo solo si la clave existe y el valor sigue siendo el que leíste. El código de salida `0` confirma el cambio. El `2` indica que la fila desapareció o el campo tiene otro valor. En ese caso, vuelve a consultarlo y decide si la edición sigue teniendo sentido. El código `1` indica un error de ejecución o un bloqueo temporal.
 

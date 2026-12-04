@@ -1,11 +1,19 @@
+import { userMessage } from '../errors.js';
 import { request } from '../api.js';
+import { searchLimit } from '../../shared/customer-validation.js';
 import { renderTariffs } from '../simulations/tariffs.js';
 import { escapeHtml } from '../ui.js';
+import { bindPagination } from '../pagination.js';
 
 let query = '';
+let page = 1;
+window.addEventListener('staff-session', () => {
+  query = '';
+  page = 1;
+});
 
 function customerRow(customer, countries) {
-  const country = countries.find(({ code }) => code === customer.country);
+  const country = countries.get(customer.country);
   const initials = customer.companyName
     .trim()
     .split(/\s+/)
@@ -20,22 +28,28 @@ function customerRow(customer, countries) {
 }
 
 export function showDirectory(root, signal, catalog) {
-  document.title = 'Clientes · SaaS-O-Matic';
-  root.innerHTML = `<div class="page-heading"><div><h1>Cartera de clientes</h1>
-    <p>Encuentra una empresa para preparar su presupuesto.</p></div>
+  document.title = 'Clientes · Roams';
+  root.innerHTML = `<header class="directory-hero"><div class="hero-copy"><h1>Cartera de <span>clientes</span></h1>
+    <p>Busca una empresa y prepara su presupuesto mensual.</p>
     <a class="button primary new" href="#/clientes/nuevo"><span aria-hidden="true">+</span> Nueva empresa</a></div>
+    <div class="hero-art" aria-hidden="true"></div></header>
     <div class="dashboard-grid"><section class="panel directory" aria-labelledby="directory-title">
     <header class="panel-heading"><h2 id="directory-title">Directorio</h2><span class="count"></span></header>
     <label class="search"><span class="search-icon" aria-hidden="true"></span>
-    <input type="search" aria-label="Buscar empresas" placeholder="Buscar por nombre o identificador fiscal" /></label>
-    <div class="results" aria-live="polite"></div></section>
-    <aside class="tariffs" aria-labelledby="tariff-title"><div class="tariff-symbol" aria-hidden="true"><i></i><i></i><i></i></div>
-    <h2 id="tariff-title">Tarifas mensuales</h2><p>Cada usuario se factura al precio de su tramo.</p>
+    <input type="search" aria-label="Buscar empresas" placeholder="Nombre o ID fiscal" /></label>
+    <div class="results" aria-live="polite"></div><nav aria-label="Páginas del directorio" hidden></nav></section>
+    <aside class="tariffs" aria-labelledby="tariff-title"><header class="tariff-heading">
+    <div class="tariff-symbol" aria-hidden="true"><i></i><i></i><i></i></div>
+    <h2 id="tariff-title">Tarifas mensuales</h2></header><p>Cada usuario se factura al precio de su tramo.</p>
     ${renderTariffs(catalog)}
     <p class="tariff-note">Precios antes de impuestos.</p></aside></div>`;
   const field = root.querySelector('input');
+  field.maxLength = searchLimit;
   const results = root.querySelector('.results');
   const count = root.querySelector('.count');
+  const nav = root.querySelector('nav');
+  const pager = bindPagination(nav, search);
+  const countries = new Map(catalog.countries.map((country) => [country.code, country]));
   field.value = query;
   let current;
   let timer;
@@ -52,19 +66,25 @@ export function showDirectory(root, signal, catalog) {
     count.textContent = '';
     results.innerHTML = '<div class="empty"><p role="status">Cargando empresas…</p></div>';
   }
-  async function search() {
+  async function search(requestedPage = page) {
     current?.abort();
     const attempt = new AbortController();
     current = attempt;
+    pager.busy();
     loading();
     try {
-      const customers = await request(`/customers?q=${encodeURIComponent(query.trim())}`, {
-        signal: attempt.signal,
-      });
+      const { items: customers, ...info } = await request(
+        `/customers?q=${encodeURIComponent(query.trim())}&page=${requestedPage}`,
+        {
+          signal: attempt.signal,
+        },
+      );
       if (attempt.signal.aborted) return;
-      count.textContent = `${customers.length} ${customers.length === 1 ? 'empresa' : 'empresas'}`;
+      page = info.page;
+      pager.update(info);
+      count.textContent = `${info.total} ${info.total === 1 ? 'empresa' : 'empresas'}`;
       if (customers.length) {
-        results.innerHTML = `<ul class="customer-list">${customers.map((customer) => customerRow(customer, catalog.countries)).join('')}</ul>`;
+        results.innerHTML = `<ul class="customer-list">${customers.map((customer) => customerRow(customer, countries)).join('')}</ul>`;
       } else {
         results.innerHTML = `<div class="empty"><div class="file-icon" aria-hidden="true"></div>
           <h3>${query.trim() ? 'Sin coincidencias' : 'Todavía no hay empresas'}</h3>
@@ -72,13 +92,15 @@ export function showDirectory(root, signal, catalog) {
       }
     } catch (error) {
       if (attempt.signal.aborted) return;
-      results.innerHTML = `<div class="empty"><h3>Error al cargar las empresas</h3><p>${escapeHtml(error.message)}</p>
+      results.innerHTML = `<div class="empty"><h3>Error al cargar las empresas</h3><p>${escapeHtml(userMessage(error))}</p>
         <button class="button secondary" type="button">Reintentar</button></div>`;
-      results.querySelector('button').addEventListener('click', search);
+      results.querySelector('button').addEventListener('click', () => search(requestedPage));
     }
   }
   field.addEventListener('input', () => {
     query = field.value;
+    page = 1;
+    nav.hidden = true;
     current?.abort();
     clearTimeout(timer);
     loading();

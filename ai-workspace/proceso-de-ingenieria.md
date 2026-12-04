@@ -1,5 +1,63 @@
 # Proceso de ingeniería de SaaS-O-Matic
 
+### 4 de diciembre de 2026 · Recuperación en otra máquina
+
+Se eligió el formato age con destinatario público para que el servicio pueda crear copias sin guardar la identidad que las descifra. La API de copia de SQLite incluye las transacciones confirmadas en WAL. La consola verifica la cadena de la instantánea, cifra por flujo una cabecera con la configuración protegida y el contenido de SQLite, y elimina la instantánea temporal privada. La clave HMAC se lee con la identidad del servicio y viaja dentro del cifrado.
+
+La restauración reserva una carpeta nueva. Comprueba el cifrado hasta el final, la integridad de SQLite, las claves foráneas y cada HMAC antes de publicar la base. Instala la configuración para la ruta y el perfil nuevos. El ensayo Windows → Linux usó un sistema invitado sin red ni acceso al perfil DPAPI del anfitrión. Recuperó el presupuesto y continuó el historial con la clave original. [Prueba de regresión](../tests/recovery-backup.test.js) · [Resultados de la entrega](../docs/auditoria-seguridad.md#ensayo-de-entrega-y-recuperación)
+
+### 4 de diciembre de 2026 · Resistencia a la fuerza bruta entre procesos
+
+El límite de intentos de las cuentas personales residía en la memoria del servidor. La versión 9 reserva cada intento en SQLite antes de iniciar scrypt. La reserva usa un identificador aleatorio, dos huellas HMAC independientes para correo e IP y una caducidad de cinco minutos. Una verificación interrumpida sigue ocupando su reserva hasta la caducidad. La limpieza se ejecuta al admitir nuevas reservas y la tabla tiene un máximo de 4.096 filas. Un acierto conserva tanto las verificaciones simultáneas como los fallos anteriores de la dirección de red. Las pruebas cubren dos conexiones, reapertura del archivo, los dos límites y el instante exacto en que se recupera el acceso. [Pruebas de identidad](../tests/staff.test.js) · [Auditoría del sistema](../docs/auditoria-seguridad.md)
+
+### 4 de diciembre de 2026 · Revocación de permisos durante una petición
+
+La API comprueba la vigencia de la sesión en la misma transacción de SQLite que consulta el catálogo o el historial. También vuelve a comprobarla al terminar la verificación asíncrona de las firmas de auditoría. Así, una retirada de permisos confirmada antes de abrir la lectura o mientras se comprueban las firmas impide entregar el resultado con una sesión anterior. Las escrituras del modo administrativo local comprueban la caducidad dentro de su transacción. [Pruebas de revocación](../tests/api.test.js) · [Pruebas de administración local](../tests/admin.test.js)
+
+### 4 de diciembre de 2026 · Recuperación ante fallos
+
+La API prepara el JSON antes de enviar las cabeceras. Así puede responder con un error completo si falla la serialización. El identificador de petición permite relacionar ese error con la operación y el código numérico de SQLite, sin guardar la excepción original. Si falla el registro obligatorio de un acceso, se descarta la sesión. Las herramientas de administración dan un diagnóstico específico para fallos conocidos, como un puerto ocupado o un verificador dañado. [API](../backend/api.js) · [Pruebas de comandos](../tests/commands.test.js)
+
+El panel comprueba que la confirmación de una simulación contiene el identificador, el consumo y los importes esperados. Si se pierde esa confirmación, conserva el formulario y permite consultar el historial con una petición de lectura. La prueba de navegador guarda el presupuesto en SQLite, sustituye la confirmación por una respuesta incompleta y recupera una sola fila sin repetir el envío. [Pruebas de navegador](../tests/e2e/comercial.spec.js)
+
+### 4 de diciembre de 2026 · Permisos de SQLite y límites de recepción
+
+SQLite guarda datos de clientes y verificadores de acceso. Mientras está abierta, la base puede tener cambios pendientes en `-wal` y un índice compartido en `-shm`. Por eso la aplicación protege el directorio nuevo desde su creación. En Windows, los archivos heredan una ACL con control total para la cuenta del proceso, SYSTEM y Administradores. En sistemas POSIX, el directorio se crea con modo `0700` sujeto a la máscara del proceso. Si `DB_PATH` apunta a una carpeta ya existente, el administrador controla sus permisos. [Apertura de la base](../backend/store.js) · [Prueba de permisos](../tests/database.test.js)
+
+La API aplica el límite de 64 KiB antes de leer el cuerpo cuando el cliente declara el tamaño. También cuenta los bytes al leer JSON para cubrir las transferencias por fragmentos. Tras rechazar una subida por tamaño, cierra la conexión. Los plazos de recepción se ajustan al tamaño de los formularios del panel. Una prueba envía un alta válida de exactamente 64 KiB y comprueba que al añadir un byte, tanto con longitud declarada como por fragmentos, se conserva únicamente el alta válida. [Contrato HTTP](../docs/api.md#errores) · [Pruebas de integración](../tests/api.test.js)
+
+### 4 de diciembre de 2026 · Seguridad del panel y la API
+
+El panel carga JavaScript, fuentes e imágenes desde su propio origen. La política de seguridad de contenido (CSP) permite consultar la API y la ruta de cotización EUR del proveedor. Bloquea los scripts en línea, el envío nativo de formularios y la inclusión del panel en marcos. Los formularios envían sus datos mediante la API, que exige JSON para las operaciones con cuerpo. El cliente rechaza redirecciones de la API para evitar el reenvío de credenciales. La recarga de Vite en desarrollo necesita insertar estilos en el documento.
+
+La demo y los servidores de desarrollo y previsualización envían las cabeceras de seguridad. La compilación incluye también la política de recursos en el HTML. Si se sirve `dist/` desde otro servidor, este debe enviar las cabeceras de `preview.headers` para mantener la protección contra marcos y la política de referencia. [Configuración del panel](../vite.config.js) · [Entrega de CSP mediante HTML y HTTP](https://www.w3.org/TR/CSP3/#meta-element)
+
+Las rutas SQL revisadas enlazan los datos de petición a parámetros. La administración elige las tablas y columnas de una lista cerrada. Las pruebas recuperan desde SQLite un nombre con comillas y signos de puntuación y comprueban que el buscador respeta los caracteres literales. Chromium verifica que una razón social con etiquetas se muestra como texto en la ficha y el directorio.
+
+La API comprueba el origen de las peticiones del navegador y limita al equipo local el modo de pruebas sin cuentas personales. En el acceso personal, los correos válidos conocidos y desconocidos comparten las mismas reglas de intentos por dirección IP y por correo normalizado. Así el código de respuesta al superar el límite deja de revelar si el correo está registrado. [Pruebas HTTP](../tests/api.test.js) · [Pruebas de acceso](../tests/staff.test.js) · [Pruebas de navegador](../tests/e2e/comercial.spec.js)
+
+### Carga del panel después del acceso
+
+El panel de control se incluye en el JavaScript inicial. Así, una pestaña abierta antes de actualizar la demo puede pasar del formulario a Administración con la versión que ya tiene cargada. La prueba de navegador simula la retirada de los archivos JavaScript de una compilación anterior y comprueba que, tras identificarse, Alba ve el panel y desaparece el formulario.
+
+### Alta de cuentas en el panel
+
+Administración maestra crea cuentas y elige sus roles en una sola operación. Se calcula el verificador antes de abrir la transacción para mantener breve el bloqueo de SQLite. Dentro de la transacción se vuelven a comprobar la sesión y la unicidad del correo, y se confirman juntos el alta, los roles y el evento. El historial conserva el identificador interno, las asignaciones iniciales y el método de confirmación. Se excluye la huella de esta petición porque contiene datos derivados de la contraseña inicial.
+
+### Acceso por correo y contraseña
+
+El navegador envía las credenciales a la API de la demo. SQLite conserva un verificador scrypt versionado con sal aleatoria de 16 bytes por contraseña. El coste de la versión 1 es N = 32768, r = 8 y p = 3. La comparación usa tiempo constante y el servidor limita los intentos y la concurrencia del cálculo. Los roles siguen perteneciendo a la cuenta. La revisión de la cuenta invalida sesiones, confirmaciones en curso y escrituras concurrentes al cambiar la contraseña.
+
+Los cambios administrativos requieren reintroducir la contraseña. El servidor liga cada aprobación temporal a la sesión y a la huella de la operación. El evento lleva el método de confirmación, y la cadena HMAC sigue protegiendo su integridad. Las firmas anteriores siguen verificándose con los datos del historial. La versión 6 conserva los datos y añade el verificador a SQLite. El arranque de la demo inicializa contraseñas de ejemplo exclusivamente en su base de bucle local. La API comprueba ese ámbito antes de autorizar un verificador marcado para la demo. Cambiar la contraseña en el panel exige la longitud normal de 16 caracteres. Una credencial WebAuthn no permite deducir una contraseña. Cada cuenta migrada necesita establecerla. [Pruebas de acceso desde navegador](../tests/e2e/cuentas.spec.js)
+
+### Diseño anterior con llaves y asignaciones múltiples
+
+La autenticación de las bases persistentes usa WebAuthn con verificación del usuario y un origen configurado. La invitación caduca a los 15 minutos y SQLite guarda su huella. La clave pública y el contador pertenecen a la cuenta. El correo se valida en el formulario y en la API y tiene un índice único insensible a mayúsculas. Se conserva un identificador distinto para el registro, de modo que reasociar un correo pendiente preserva la atribución histórica.
+
+La relación de cuentas y roles admite varias asignaciones. Una política compartida calcula las secciones visibles y las operaciones autorizadas. Administración maestra puede cambiar los permisos con confirmación de llave y control de revisión. La generación de la cuenta invalida sesiones, retos y aprobaciones cuando cambian sus permisos. La migración preserva los identificadores, las credenciales y los eventos anteriores.
+
+Cada cambio administrativo firma un reto que contiene un valor aleatorio y la huella de la operación. La sesión comercial identifica las altas y simulaciones. SQLite confirma el dato y la auditoría dentro de la misma transacción. La API enlaza los eventos mediante HMAC-SHA-256 con una clave externa y verifica la cadena al arrancar y tras escrituras de otra conexión. En Windows, el perfil del servicio custodia esa clave con DPAPI. El visor comprueba también las firmas y muestra el identificador de petición. La atribución depende de la entrega individual de las invitaciones y la custodia de las llaves. Detectar la restauración de una copia íntegra anterior requiere un punto de control externo. [Pruebas del registro](../tests/staff.test.js) · [Pruebas con autenticador virtual](../tests/e2e/cuentas.spec.js)
+
 ## 2 de diciembre de 2026 · Preparación del proyecto
 
 1. **Lectura del encargo.** Se leyó el enunciado antes de empezar a programar. Con ayuda de Codex, se resumieron los entregables y se identificaron las preguntas abiertas.
@@ -107,3 +165,82 @@ Para comprobar dónde se dispara el conflicto, se enviaron peticiones HTTP a la 
 Se pidió desarrollar el modelo con el nivel de una asignatura de Ingeniería del Software. La memoria presenta dos diagramas de clases. El de análisis expresa las reglas del negocio, como la composición de una tarifa por uno o más tramos. El de diseño identifica las clases de error, las clases de SQLite y el objeto de persistencia que realmente usa el servidor. Un diagrama de objetos reproduce los dos presupuestos de Taller Boreal para comprobar que las multiplicidades y el desglose histórico explican el resultado observado. Se enlazaron los siete casos de uso con sus pruebas y se reutilizó la secuencia del guardado para mantener una sola descripción de esa interacción. [Memoria UML](../docs/modelo-uml.md)
 
 Al revisar la cobertura se vio que solo el guardado tenía una secuencia y que la actividad y los estados se explicaban con ejemplos de casos distintos. Se completaron las tres vistas para CU-01 a CU-07. En cada diagrama de estados se identifica qué cambia durante la operación, como los resultados visibles del directorio o el resultado de una ejecución del editor de tarifas. La tabla de la memoria enlaza cada vista con su caso y su fuente editable. [Diagramas por caso de uso](../docs/modelo-uml.md#4-modelo-de-comportamiento)
+
+### Identidad de Roams en el espacio comercial
+
+El directorio, el alta y el simulador comparten una cabecera con acceso a la cartera y al registro de empresas. La identidad visual toma el logotipo, la tipografía Montserrat y el azul índigo de la web de Roams. Vite incluye el logotipo, el icono de pestaña, la fuente y la ilustración del directorio en la compilación para que las pantallas se puedan abrir con esos recursos en local. [Referencia visual de Roams](https://roams.es/)
+
+### Administración y validación de entradas
+
+Las rutas de administración exigen una sesión que expide la API a partir de una clave configurada en el servidor. El navegador mantiene el token en memoria durante la sesión. Las escrituras enlazan los valores a parámetros de SQLite. Los nombres de tabla y columna de las operaciones administrativas proceden de una lista cerrada. El formulario y la API comparten las comprobaciones del correo, el identificador fiscal y los campos de parametría.
+
+Cada edición y borrado comprueba la revisión leída dentro de una transacción de escritura. En una empresa, esa revisión incluye el número de simulaciones para poder confirmar el alcance del borrado. La versión 2 del esquema reserva los identificadores de empresa eliminados y guarda las cotizaciones manuales en una tabla opcional por moneda. Así una ficha antigua no puede asignar presupuestos a otra empresa y los cambios de divisa conservan los importes históricos en euros. [Acceso al panel](../README.md#panel-de-administración) · [Pruebas de administración](../tests/admin.test.js)
+
+### Custodia de la clave de administración
+
+La credencial se configura desde una terminal con entrada oculta. Cada rotación genera una sal aleatoria de 16 bytes y un verificador scrypt con N = 32768, r = 8 y p = 3. En Windows, DPAPI cifra el verificador con la cuenta del usuario y una ACL privada protege su carpeta. Su ubicación depende del perfil del usuario y de la ruta absoluta de la base para aislar las credenciales de las distintas instancias.
+
+Un PIN de seis cifras se admite para las pruebas locales. La API comprueba la dirección del cliente, el host y el origen del navegador en las rutas administrativas con PIN. El cálculo asíncrono de scrypt limita las verificaciones simultáneas y cada intento en curso cuenta para el límite de acceso. [Configuración del panel](../README.md#panel-de-administración)
+
+### Consulta del historial de auditoría
+
+La vista inicial reúne los cambios de cuentas, empresas y catálogo. SQLite clasifica y filtra los eventos al consultarlos para poder incluir también los históricos y mantener su contenido firmado. Un intento rechazado cuenta en su propia categoría. La búsqueda y sus recuentos abarcan el historial hasta la secuencia devuelta en la primera página. El navegador conserva esa secuencia al avanzar y retroceder para que una escritura simultánea respete la posición de lectura. [Contrato de la API](../docs/api.md)
+
+### Perfil y actividad personal
+
+Cada sesión identifica al titular por el mismo alias estable que figura en la auditoría. La API usa ese alias para acotar en SQLite las filas, los recuentos y el cursor del historial personal. La apertura del perfil se registra una vez por consulta y la paginación lee el historial sin generar eventos adicionales. El perfil muestra los permisos efectivos a partir de las reglas compartidas de roles y reutiliza el cambio de contraseña con revocación de sesiones. [Contrato de la API](../docs/api.md)
+
+### Crecimiento del historial de auditoría
+
+La demo conserva todo el historial en SQLite. El 4 de diciembre de 2026, los 101 eventos de la tabla `audit_entries` ocupaban 32 KiB. Con 1.000 eventos diarios de tamaño parecido, esa tabla ocuparía unos 2,4 GB en 20 años. La estimación excluye el resto de la base y las copias de seguridad. Al crecer el historial también aumenta el trabajo de la API, que comprueba toda la cadena al arrancar y calcula los recuentos al paginar. [Implementación de la auditoría](../backend/audit.js)
+
+**Medidas propuestas para la demo, pendientes de implementación**
+
+1. Mostrar en Administración el tamaño de la auditoría, su crecimiento en los últimos 30 días y el espacio libre. Avisar cuando quede poco espacio. Programar copias fuera del equipo y probar que se puede restaurar una copia y verificarla con la clave recuperada.
+2. Abrir **Mi actividad** y **Control → Auditoría** en los últimos 30 días, con opción de ampliar las fechas. Evaluar un índice por fecha al incorporar ese filtro y reutilizar los recuentos al recorrer las páginas de una misma búsqueda.
+
+**Archivado anual, condicionado al volumen.** El crecimiento mensual y el tiempo de apertura del panel servirán para decidir cuándo activarlo. La propuesta es mantener el año en curso y el anterior en la base activa y trasladar los ejercicios más antiguos a un almacenamiento separado. Un selector de año permitiría consultarlos con los mismos permisos que en el historial reciente. Antes de retirar un ejercicio de la base activa habría que comprobar que se recuperan todos sus eventos y que la cadena de integridad enlaza con el ejercicio siguiente.
+
+**Índice por cuenta aplicado en la versión 7.** SQLite indexa el actor que ya figura en el JSON de cada evento. Dentro de cada actor, las entradas del índice quedan ordenadas por la secuencia, que es la clave primaria entera. Para obtener el último evento, contar por categoría y recuperar una página, **Mi actividad** filtra directamente por la cuenta de la sesión. La auditoría del equipo prepara sus consultas sobre el historial completo. Esta distinción permite al planificador localizar las filas de cada cuenta sin recorrer las de las demás. [Migración del índice](../backend/sql/audit-actor-index.sql) · [Consultas de auditoría](../backend/audit.js)
+
+### Índices para el directorio y la administración
+
+En la versión 8, el directorio normaliza el texto fiscal según el país y busca las fichas por país e identificador. Un índice independiente de nombres permite recorrer las razones sociales para localizar fragmentos y listar las empresas en el orden que usa Administración. Las coincidencias de ambas búsquedas se reúnen por identificador de ficha. Así se conservan los nombres parciales con o sin acentos y las empresas que comparten un identificador fiscal.
+
+Al editar una empresa o un registro del catálogo, el servidor lee por clave los datos que componen su revisión. La revisión de empresa sigue incluyendo el número de simulaciones. Los índices por plan de empresa y por tarifa de plan aceleran la comprobación de dependencias. El listado de cuentas recupera sus roles en una sola consulta y un índice parcial de administradores permite comprobar que queda otra cuenta maestra. El acceso por correo y el historial de simulaciones ya disponían de sus propios índices. [Migración de la versión 8](../backend/sql/business-indexes.sql)
+
+### Carga de empresas y simulaciones en el navegador
+
+El directorio, el historial de una empresa y la lista de empresas de Administración solicitan páginas de 25 registros. SQLite devuelve la página y el total en la misma transacción. En Administración se calcula la revisión de las empresas visibles para que las acciones de edición sigan comprobando la versión que vio la persona. Las integraciones que solicitan las colecciones completas pueden seguir usando las mismas rutas sin el parámetro `page`. [Contrato de la API](../docs/api.md)
+
+En una prueba local con Chromium, 5.000 empresas y 1.000 simulaciones de una misma empresa, se midieron los cuerpos JSON de la API en bytes, antes de compresión. La consulta de Administración incluía el catálogo y las empresas.
+
+| Respuesta al abrir la pantalla | Colección completa | Primera página |
+| ------------------------------ | -----------------: | -------------: |
+| Directorio                     |            618.894 |          3.088 |
+| Ficha con historial            |            173.157 |          4.642 |
+| Empresas en Administración     |          1.005.061 |          6.187 |
+
+La ficha pide el catálogo y el historial en paralelo. El simulador vuelve a dibujar los importes cuando cambia la divisa seleccionada o su cotización. Una actualización de otra moneda permite seleccionarla sin reconstruir las filas que se están leyendo.
+
+### Recuperación del acceso por correo
+
+La API devuelve la confirmación pública antes de consultar SQLite o iniciar la entrega SMTP. Así la latencia del proveedor y el estado de la cuenta quedan fuera de la respuesta. Las cuotas en SQLite sobreviven a los reinicios y aplican el mismo criterio a las direcciones conocidas y desconocidas. La cola de entrega está en memoria. Si la API se detiene antes de la entrega, el titular puede solicitar otro enlace. Los errores de entrega se registran por identificador de petición.
+
+Cada enlace lleva 32 bytes aleatorios en el fragmento de una URL construida con el origen configurado. El panel retira el fragmento secreto al mostrar el formulario. SQLite conserva su huella SHA-256, la cuenta, la generación y la caducidad. La API vuelve a comprobarlos dentro de la transacción que guarda el verificador, consume los enlaces y añade el evento al historial. Se usa una sola política de contraseñas en navegador, API y consola. [Contrato de la API](../docs/api.md) · [Guía de recuperación de OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)
+
+### Cambio obligatorio por intentos fallidos
+
+SQLite registra los fallos de inicio de sesión por identificador interno de cuenta. En una transacción descarta los fallos con cinco minutos cumplidos y exige el cambio si hay cinco recientes. La comprobación de la generación evita atribuir a una contraseña nueva un intento que empezó con la anterior. La marca y el evento de auditoría se confirman juntos. El límite de carga mantiene sus propias reservas para seguir protegiendo la verificación de contraseñas por cuenta y por IP.
+
+Las operaciones con sesión comprueban la marca. Se conserva la generación hasta guardar una contraseña distinta para que el titular pueda utilizar un enlace de recuperación recibido antes del quinto fallo. Guardar la nueva contraseña limpia el recuento, quita la marca y aumenta la generación en la misma transacción. Esto invalida las sesiones y enlaces anteriores también en otras instancias de la API.
+
+El canje por correo limpia además los fallos completados del límite de acceso de la cuenta. Las reservas en curso y el límite de red siguen contando. La capacidad de scrypt se controla donde se ejecuta la derivación para compartir las cuatro plazas entre acceso, altas y cambios. Un fallo interno cancela únicamente la reserva pendiente de esa petición.
+
+La verificación de auditoría en caché se asocia a la versión de los datos y a la clave que verificó el historial. Las escrituras reutilizan sentencias preparadas y vuelven a verificar la cadena al cambiar cualquiera de las dos.
+
+### 4 de diciembre de 2026 · Segundo factor de administración
+
+Se eligió WebAuthn para que el dispositivo firme un reto del dominio del panel y su clave privada permanezca bajo el control del titular. El registro inicial exige la contraseña y una invitación de consola de 32 bytes aleatorios. SQLite conserva su huella y rechaza el código cuando hayan pasado 15 minutos. La tabla del esquema 12 separa las llaves activas de las credenciales de las firmas históricas. Las migraciones comienzan con la tabla vacía.
+
+Los retos son de un solo uso, caducan en dos minutos y quedan vinculados a la cuenta y a su generación. Para confirmar una escritura también se vinculan a la sesión y a la huella de la operación. Se comprueban origen, dominio, verificación del usuario y contador del autenticador. La primera sesión requiere una firma tras registrar la llave. La verificación vuelve a leer la identidad y el factor dentro de la transacción que confirma el contador o la vinculación. La reposición exige acceso a la consola del servidor y revoca las sesiones. Un cambio de contraseña por correo conserva la llave. [Verificación WebAuthn](https://simplewebauthn.dev/docs/packages/server) · [Operación del panel](../README.md#segundo-factor-de-administración)

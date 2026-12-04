@@ -1,8 +1,10 @@
+import { userMessage } from '../errors.js';
 import { calculateInvoice } from '../../shared/billing.js';
 import { request } from '../api.js';
 import { clearErrors, displayErrors, escapeHtml, fieldError } from '../ui.js';
 import { formatMoney, getRates } from './currency.js';
 import { renderHistory } from './history.js';
+import { bindPagination } from '../pagination.js';
 
 const fields = ['activeUsers', 'storageGb', 'apiCalls'];
 const percent = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 4 });
@@ -36,7 +38,8 @@ export function showSimulator(root, customer, signal, currencies) {
     <a class="attribution" href="https://www.exchangerate-api.com">Rates By Exchange Rate API</a></div>
     </section></form>
     <section class="panel history" aria-labelledby="history-title"><header class="panel-heading"><h2 id="history-title">Historial de simulaciones</h2></header>
-    <div data-history></div></section>`;
+    <div data-history></div><nav aria-label="Páginas del historial" hidden></nav>
+    <p data-history-status role="status"></p><button class="button secondary" type="button" data-history-retry hidden>Reintentar historial</button></section>`;
   const form = root.querySelector('form');
   const currency = form.elements.currency;
   const users = form.elements.activeUsers;
@@ -47,7 +50,17 @@ export function showSimulator(root, customer, signal, currencies) {
   const rateStatus = form.querySelector('[data-rates-status]');
   const retry = form.querySelector('.inline-button');
   const history = root.querySelector('[data-history]');
+  const pager = bindPagination(root.querySelector('nav'), loadHistory);
+  const historyStatus = root.querySelector('[data-history-status]');
+  const retryHistory = root.querySelector('[data-history-retry]');
+  let historyRequest;
   let rates = { EUR: 1 };
+  for (const { code, manualRate } of currencies) {
+    if (manualRate != null) {
+      rates[code] = manualRate;
+      [...currency.options].find((option) => option.value === code).disabled = false;
+    }
+  }
 
   function displayHistory() {
     renderHistory(
@@ -56,6 +69,34 @@ export function showSimulator(root, customer, signal, currencies) {
       currencies[currency.selectedIndex],
       rates[currency.value],
     );
+  }
+  function resetHistoryRequest() {
+    historyRequest?.abort();
+    historyStatus.textContent = '';
+    retryHistory.hidden = true;
+  }
+  async function loadHistory(page) {
+    resetHistoryRequest();
+    historyRequest = new AbortController();
+    const attempt = AbortSignal.any([signal, historyRequest.signal]);
+    pager.busy();
+    historyStatus.textContent = 'Cargando historial…';
+    try {
+      const updated = await request(`/customers/${customer.id}?page=${page}`, { signal: attempt });
+      if (attempt.aborted) return;
+      customer.simulations = updated.simulations;
+      customer.historyPage = updated.historyPage;
+      historyStatus.textContent = '';
+      pager.update(customer.historyPage);
+      displayHistory();
+    } catch (error) {
+      if (attempt.aborted) return;
+      pager.update(customer.historyPage);
+      historyStatus.textContent = userMessage(error);
+      retryHistory.hidden = false;
+      retryHistory.textContent = 'Reintentar historial';
+      retryHistory.onclick = () => loadHistory(page);
+    }
   }
   function usage() {
     return Object.fromEntries(fields.map((field) => [field, form.elements[field].valueAsNumber]));
@@ -67,8 +108,11 @@ export function showSimulator(root, customer, signal, currencies) {
     } catch (error) {
       const field = form.elements.namedItem(error.field);
       if (field && field.value !== '') {
-        form.querySelector(`[data-error="${CSS.escape(error.field)}"]`).textContent = error.message;
+        form.querySelector(`[data-error="${CSS.escape(error.field)}"]`).textContent =
+          userMessage(error);
         field.setAttribute('aria-invalid', 'true');
+      } else if (!field) {
+        notice.textContent = userMessage(error);
       }
     }
     for (const id of ['base', 'tax', 'total']) {
@@ -87,29 +131,36 @@ export function showSimulator(root, customer, signal, currencies) {
   }
   async function refreshPricing() {
     try {
-      const updated = await request(`/customers/${customer.id}`, { signal });
+      const updated = await request(`/customers/${customer.id}?page=1`, { signal });
       if (signal.aborted) return;
+      resetHistoryRequest();
       customer.pricingTiers = updated.pricingTiers;
       customer.taxRate = updated.taxRate;
       customer.simulations = updated.simulations;
+      customer.historyPage = updated.historyPage;
+      pager.update(customer.historyPage);
       form.querySelector('[data-tax-rate]').textContent = percent.format(customer.taxRate);
       renderPrices();
       notice.textContent =
         'El precio ha cambiado. Revisa el presupuesto actualizado y vuelve a guardarlo si estás de acuerdo.';
     } catch (error) {
       if (!signal.aborted)
-        notice.textContent = `El precio ha cambiado y no se ha guardado la simulación. ${error.message} Vuelve a intentarlo.`;
+        notice.textContent = `El precio ha cambiado y no se ha guardado la simulación. ${userMessage(error)} Vuelve a intentarlo.`;
     }
   }
   async function loadRates() {
     retry.hidden = true;
     rateStatus.textContent = 'Cargando tipos de cambio…';
+    let updatedRates;
     try {
-      rates = await getRates(currencies, signal);
+      updatedRates = await getRates(currencies, signal);
     } catch {
-      rates = { EUR: 1 };
+      updatedRates = { EUR: 1 };
     }
     if (signal.aborted) return;
+    const previousCode = currency.value;
+    const previousRate = rates[previousCode];
+    rates = updatedRates;
     for (const option of currency.options) option.disabled = !rates[option.value];
     if (!rates[currency.value]) currency.value = 'EUR';
     const missing = currencies.map(({ code }) => code).filter((code) => !rates[code]);
@@ -117,7 +168,7 @@ export function showSimulator(root, customer, signal, currencies) {
       ? `Cambio no disponible para ${missing.join(' y ')}.`
       : '';
     retry.hidden = missing.length === 0;
-    renderPrices();
+    if (currency.value !== previousCode || rates[currency.value] !== previousRate) renderPrices();
   }
   retry.addEventListener('click', loadRates);
   currency.addEventListener('change', renderPrices);
@@ -154,21 +205,37 @@ export function showSimulator(root, customer, signal, currencies) {
         body: { customerId: customer.id, ...values, expectedQuote },
       });
       if (signal.aborted) return;
-      customer.simulations.unshift(saved);
-      displayHistory();
+      resetHistoryRequest();
       saveStatus.textContent = 'Simulación guardada.';
+      if (customer.historyPage.page === 1) {
+        customer.historyPage.total++;
+        customer.simulations = [saved, ...customer.simulations].slice(
+          0,
+          customer.historyPage.pageSize,
+        );
+        pager.update(customer.historyPage);
+        displayHistory();
+      } else {
+        await loadHistory(1);
+      }
     } catch (error) {
       if (signal.aborted) return;
       if (error.status === 409 && error.errors.some(({ field }) => field === 'pricing')) {
         await refreshPricing();
       } else {
         displayErrors(form, error);
+        if (error.unconfirmed) {
+          retryHistory.hidden = false;
+          retryHistory.textContent = 'Consultar historial';
+          retryHistory.onclick = () => loadHistory(1);
+        }
       }
     } finally {
       save.disabled = false;
       save.textContent = 'Guardar simulación';
     }
   });
+  pager.update(customer.historyPage);
   renderPrices();
   loadRates();
 }

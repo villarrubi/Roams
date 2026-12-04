@@ -9,13 +9,14 @@ function rangeLabel(first, next) {
 
 export function renderTariffs({ plans, tariffs, currencies }) {
   const euro = currencies.find(({ code }) => code === 'EUR');
+  const plansByTariff = Map.groupBy(plans, (plan) => plan.tariffId);
   const sections = [];
   for (const tariff of tariffs) {
-    const assigned = plans.filter((plan) => plan.tariffId === tariff.id);
-    if (!assigned.length) continue;
+    const assigned = plansByTariff.get(tariff.id);
+    if (!assigned) continue;
     const tiers = tariff.tiers.map(({ fromUser, unitCents }, index) => {
       const label = rangeLabel(fromUser, tariff.tiers[index + 1]?.fromUser);
-      return `<div><dt>${label}</dt><dd>${formatMoney(unitCents, euro, 1)} <small>/ usuario</small></dd></div>`;
+      return `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(formatMoney(unitCents, euro, 1))} <small>/ usuario</small></dd></div>`;
     });
     sections.push(`<section class="tariff"><h3>${escapeHtml(tariff.name)}</h3>
       <p>${assigned.map(({ name }) => escapeHtml(name)).join(' · ')}</p>

@@ -1,6 +1,6 @@
 # Base de datos SQLite
 
-La API abre `data/saas-o-matic.sqlite` al arrancar desde la raíz del proyecto. `DB_PATH` permite elegir otro archivo. El modelo tiene nueve tablas. Seis forman el catálogo comercial y tres guardan las empresas y sus presupuestos. [Definición SQL](../backend/sql/schema.sql) · [Datos iniciales](../backend/sql/seed.sql)
+La API abre `data/saas-o-matic.sqlite` al arrancar desde la raíz del proyecto. `DB_PATH` permite elegir otro archivo. El catálogo incluye países, esquemas fiscales, planes, tarifas, tramos, monedas y cambios manuales. Otras tres tablas guardan empresas y presupuestos. Una tabla auxiliar conserva el mayor identificador de empresa eliminado. [Esquema inicial](../backend/sql/schema.sql) · [Ampliación de la versión 2](../backend/sql/manual-rates.sql)
 
 ## Diagrama entidad-relación
 
@@ -13,6 +13,7 @@ config:
 classDiagram
     direction TB
     currencies "1" -- "0..N" countries : es moneda principal de
+    currencies "1" -- "0..1" currency_rates : admite cambio manual
     tax_id_schemes "1" -- "0..N" countries : valida identificadores de
     countries "1" -- "0..N" customers : es el país de
     tariffs "1" -- "0..N" tariff_tiers : define tramos
@@ -59,7 +60,7 @@ El tipo aplicado y los importes históricos son hechos del presupuesto en el ins
 
 ## Creación y migración
 
-Sobre un archivo vacío, el arranque crea el esquema e inserta el catálogo inicial en una transacción. Al abrir una base de la versión anterior, con `customers` y `simulations`, la migración relaciona los clientes con sus países y planes y transfiere el consumo, las fechas, el impuesto aplicado y los importes originales. Se mantienen los identificadores de cliente y de simulación. Al confirmar la transacción, `PRAGMA user_version` vale `1`. Una referencia anterior que no se pueda resolver o un total histórico que no cuadre con su desglose cancela la migración completa. Los siguientes arranques respetan la parametría del archivo. [Migración](../backend/database.js) · [Mantenimiento de la parametría](parametria.md)
+Sobre un archivo vacío, el arranque crea el esquema e inserta el catálogo inicial en una transacción. Al abrir una base de la versión anterior, con `customers` y `simulations`, la migración relaciona los clientes con sus países y planes y transfiere el consumo, las fechas, el impuesto aplicado y los importes originales. Se mantienen los identificadores de cliente y de simulación. La versión 2 añade la cotización manual opcional y reserva los identificadores de cliente retirados. La versión 3 añade cuentas, la secuencia de auditoría y su cabecera. La migración conserva empresas, presupuestos y cotizaciones. La versión 4 asocia un correo único a cada cuenta y mantiene el identificador de auditoría independiente del correo. La versión 5 migra el rol anterior a `staff_roles`, con una fila única por cuenta y rol. La versión 6 añade `staff_accounts.passwordVerifier` con la versión de scrypt, la sal y el hash de cada contraseña. Se conservan las asignaciones y la auditoría. La versión 7 crea un índice sobre el actor de los eventos existentes para acelerar el historial personal. La versión 8 indexa las empresas por nombre, país e identificador fiscal y plan, los planes por tarifa y las cuentas con rol maestro. La versión 9 añade las reservas temporales de verificación de contraseña, indexadas por cuenta, origen y caducidad. La versión 10 añade `password_reset_requests` para limitar las solicitudes y `password_reset_tokens` para comprobar los enlaces de un solo uso. Las solicitudes conservan huellas HMAC del correo y del origen de red. Los enlaces guardan su huella, la cuenta, la generación y la caducidad. La versión 11 añade la marca de cambio obligatorio a cada cuenta y los instantes de fallo a `staff_login_failures`. Al migrar, las cuentas empiezan con la marca desactivada. La versión 12 añade `admin_passkeys`. Guarda la huella y la caducidad de la invitación o el identificador, la clave pública y el contador de la llave de administración. La instalación comienza sin llaves vinculadas al nuevo flujo. Tras confirmar la transacción, `PRAGMA user_version` vale `12`. Una referencia anterior que no se pueda resolver o un total histórico que no cuadre con su desglose cancela la migración completa. Los siguientes arranques respetan la parametría del archivo. [Migración](../backend/database.js) · [Mantenimiento de la parametría](parametria.md)
 
 ## Aislamiento y concurrencia
 

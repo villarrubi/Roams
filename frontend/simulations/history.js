@@ -12,18 +12,22 @@ export function renderHistory(root, simulations, currency, rate) {
   }
   root.innerHTML = `<ul class="history-list">${simulations
     .map((item) => {
+      const date = typeof item.createdAt === 'string' ? Date.parse(item.createdAt) : NaN;
+      const recordedAt = Number.isFinite(date)
+        ? `<time datetime="${escapeHtml(item.createdAt)}">${dateFormat.format(date)}</time>`
+        : '<span>Fecha no disponible</span>';
       const amounts = [
         ['Base', item.baseCents],
         [`Impuesto (${quantity.format(item.taxRate * 100)} %)`, item.taxCents],
         ['Total mensual', item.totalCents],
       ];
       return `<li><div class="history-meta">
-      <time datetime="${escapeHtml(item.createdAt)}">${dateFormat.format(new Date(item.createdAt))}</time>
+      ${recordedAt}
       <span>${quantity.format(item.activeUsers)} usuarios · ${quantity.format(item.storageGb)} GB · ${quantity.format(item.apiCalls)} llamadas</span></div>
       <dl class="history-amounts">${amounts
         .map(
           ([label, cents]) =>
-            `<div><dt>${label}</dt><dd>${formatMoney(cents, currency, rate)}</dd></div>`,
+            `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(formatMoney(cents, currency, rate))}</dd></div>`,
         )
         .join('')}</dl></li>`;
     })

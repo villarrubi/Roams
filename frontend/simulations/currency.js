@@ -30,8 +30,7 @@ export function formatMoney(eurCents, currency, rate) {
   return formats.get(currency).format(decimal);
 }
 
-export async function getRates(currencies, signal) {
-  const foreign = currencies.filter(({ code }) => code !== 'EUR');
+async function providerRates(foreign, signal) {
   if (!foreign.length) return { EUR: 1 };
   if (cached && Date.now() < cached.expiresAt && foreign.every(({ code }) => cached.rates[code]))
     return cached.rates;
@@ -52,5 +51,19 @@ export async function getRates(currencies, signal) {
   if (foreign.every(({ code }) => rates[code]) && Number.isFinite(expiresAt)) {
     cached = { rates, expiresAt };
   }
+  return rates;
+}
+
+export async function getRates(currencies, signal) {
+  const foreign = currencies.filter(({ code }) => code !== 'EUR');
+  const automatic = foreign.filter((currency) => currency.manualRate == null);
+  const rates = { EUR: 1 };
+  try {
+    const quotes = await providerRates(automatic, signal);
+    for (const { code } of automatic) if (quotes[code]) rates[code] = quotes[code];
+  } catch (error) {
+    if (signal.aborted) throw error;
+  }
+  for (const { code, manualRate } of foreign) if (manualRate != null) rates[code] = manualRate;
   return rates;
 }

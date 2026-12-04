@@ -13,7 +13,7 @@ async function checkWidth(page) {
 test('registra, busca por ambas claves, simula en tres divisas y recupera un guardado', async ({
   page,
 }, testInfo) => {
-  const companyName = `Taller Boreal ${testInfo.project.name}`;
+  const companyName = `Taller Boreal <b>R&D</b> "D'Or" ${testInfo.project.name}`;
   const siren = testInfo.project.name === 'movil' ? '732829320' : '422260208';
   await page.route(exchangeUrl, (route) =>
     route.fulfill({ json: quotes({ USD: 1.1, GBP: 0.85 }) }),
@@ -32,6 +32,7 @@ test('registra, busca por ambas claves, simula en tres divisas y recupera un gua
   await page.locator('[name=taxId]').fill(siren);
   await register.click();
   await expect(page.getByRole('heading', { name: companyName })).toBeVisible();
+  await expect(page.locator('h1 b')).toHaveCount(0);
   await expect(page.getByText('Aún no hay simulaciones guardadas')).toBeVisible();
   await checkWidth(page);
 
@@ -101,6 +102,29 @@ test('registra, busca por ambas claves, simula en tres divisas y recupera un gua
   await checkWidth(page);
 });
 
+test(
+  'el panel restringe scripts, conexiones y marcos desde su respuesta HTTP',
+  { tag: '@directorio' },
+  async ({ page }, testInfo) => {
+    const response = await page.goto('/');
+    const headers = response.headers();
+    const policy = headers['content-security-policy'].split(';').map((part) => part.trim());
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).toContain("script-src 'self'");
+    expect(policy).toContain("connect-src 'self' https://open.er-api.com/v6/latest/EUR");
+    expect(policy).toContain("frame-ancestors 'none'");
+    expect(policy).toContain("form-action 'none'");
+    expect(headers['x-content-type-options']).toBe('nosniff');
+    expect(headers['referrer-policy']).toBe('no-referrer');
+    if (testInfo.project.name !== 'desarrollo') {
+      expect(policy.join(';')).not.toContain('unsafe-inline');
+      const meta = page.locator('meta[http-equiv="Content-Security-Policy"]');
+      await expect(meta).toHaveAttribute('content', /script-src 'self'/);
+    }
+    await expect(page.getByRole('searchbox')).toBeVisible();
+  },
+);
+
 test('mantiene el presupuesto en EUR durante la carga, el fallo y la recuperación parcial', async ({
   page,
   request,
@@ -167,6 +191,191 @@ test(
   },
 );
 
+test('una ficha o un historial de otra empresa se rechazan antes de mostrarlos', async ({
+  page,
+}) => {
+  const simulation = {
+    customerId: 21,
+    baseCents: 100,
+    taxCents: 20,
+    totalCents: 120,
+    taxRate: 0.2,
+  };
+  const customer = {
+    id: 21,
+    companyName: 'Empresa de prueba',
+    taxRate: 0.2,
+    pricingTiers: [],
+    historyPage: { page: 1, pageSize: 25, total: 1 },
+    simulations: [simulation],
+  };
+  for (const data of [
+    { ...customer, id: 22 },
+    { ...customer, simulations: [{ ...simulation, customerId: 22 }] },
+  ]) {
+    await page.goto('/#/clientes');
+    await page.route('**/api/customers/21?*', (route) => route.fulfill({ json: data }), {
+      times: 1,
+    });
+    await page.goto('/#/clientes/21');
+    await expect(page.getByRole('heading', { name: 'No se pudo abrir la ficha' })).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText('respuesta válida');
+    await expect(page.getByRole('button', { name: 'Guardar simulación' })).toHaveCount(0);
+  }
+});
+
+test('una confirmación incompleta permite comprobar la simulación sin duplicar el guardado', async ({
+  page,
+  request,
+}) => {
+  const created = await request.post('/api/customers', {
+    data: {
+      companyName: 'Prueba de confirmación',
+      taxId: '12345678Z',
+      email: 'ventas@example.test',
+      country: 'ES',
+      plan: 'Esencial',
+    },
+  });
+  expect(created.status()).toBe(201);
+  const { id } = await created.json();
+  await page.route(exchangeUrl, (route) =>
+    route.fulfill({ json: quotes({ USD: 1.1, GBP: 0.85 }) }),
+  );
+  let saves = 0;
+  await page.route('**/api/simulations', async (route) => {
+    saves++;
+    const saved = await route.fetch();
+    expect(saved.status()).toBe(201);
+    await route.fulfill({ status: 201, json: {} });
+  });
+  await page.goto(`/#/clientes/${id}`);
+  const users = page.getByLabel('Usuarios activos', { exact: true });
+  await users.fill('7');
+  await page.getByRole('button', { name: 'Guardar simulación' }).click();
+  await expect(page.getByRole('alert')).toContainText('No se pudo confirmar el guardado');
+  await expect(page.getByText('Simulación guardada.', { exact: true })).toHaveCount(0);
+  await expect(users).toHaveValue('7');
+  const history = page.getByRole('region', { name: 'Historial de simulaciones' });
+  await history.getByRole('button', { name: 'Consultar historial' }).click();
+  await expect(history.getByRole('listitem')).toHaveCount(1);
+  await expect(history).toContainText('7 usuarios');
+  await expect(history).toContainText('84,70 €');
+  expect(saves).toBe(1);
+});
+
+test('el alta conserva el formulario y distingue una validación de un fallo interno', async ({
+  page,
+}) => {
+  const reference = '447120fb-7efa-4af0-b807-f1574ef3cd94';
+  let attempts = 0;
+  await page.route('**/api/customers', (route) => {
+    attempts++;
+    if (attempts === 1)
+      return route.fulfill({
+        status: 422,
+        json: { errors: [null, { field: 'companyName', message: 'Revisa la razón social.' }] },
+      });
+    return route.fulfill({
+      status: 500,
+      headers: { 'X-Request-Id': reference },
+      json: { errors: [{ field: 'server', message: 'Detalle interno de prueba' }] },
+    });
+  });
+  await page.goto('/#/clientes/nuevo');
+  await page.locator('[name=companyName]').fill('Empresa de prueba');
+  await page.locator('[name=country]').selectOption('ES');
+  await page.locator('[name=taxId]').fill('12345678Z');
+  await page.locator('[name=email]').fill('ventas@example.test');
+  await page.locator('[name=plan]').selectOption('Esencial');
+  const submit = page.getByRole('button', { name: 'Registrar empresa' });
+  await submit.click();
+  await expect(page.locator('#companyName-error')).toHaveText('Revisa la razón social.');
+  await expect(page.locator('[name=companyName]')).toBeFocused();
+  await submit.click();
+  await expect(page.getByRole('alert')).toContainText(reference);
+  await expect(page.getByRole('alert')).not.toContainText('Detalle interno');
+  await expect(page.locator('[name=taxId]')).toHaveValue('12345678Z');
+  await expect(submit).toBeEnabled();
+});
+
+test('el panel permite reintentar si la respuesta de modo de acceso está incompleta', async ({
+  page,
+}) => {
+  await page.route('**/api/auth/mode', (route) => route.fulfill({ json: {} }), { times: 1 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'No se pudo comprobar el acceso' })).toBeVisible();
+  await expect(page.getByRole('searchbox')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(page.getByRole('searchbox')).toBeVisible();
+});
+
+test('recorre las páginas del directorio, del historial y de la administración', async ({
+  page,
+  request,
+}, testInfo) => {
+  const prefix = `ZZ Páginas ${testInfo.project.name}`;
+  let id;
+  for (let n = 1; n <= 26; n++) {
+    const response = await request.post('/api/customers', {
+      data: {
+        companyName: `${prefix} ${String(n).padStart(2, '0')}`,
+        taxId: '12345678Z',
+        country: 'ES',
+        plan: 'Esencial',
+        email: 'ventas@example.test',
+      },
+    });
+    expect(response.status()).toBe(201);
+    id = (await response.json()).id;
+  }
+  for (let n = 1; n <= 26; n++) {
+    const response = await request.post('/api/simulations', {
+      data: { customerId: id, activeUsers: n, storageGb: 0, apiCalls: 0 },
+    });
+    expect(response.status()).toBe(201);
+  }
+  await page.route(exchangeUrl, (route) =>
+    route.fulfill({ json: quotes({ USD: 1.1, GBP: 0.85 }) }),
+  );
+  await page.goto('/#/clientes');
+  const search = page.getByRole('searchbox');
+  await search.fill(prefix);
+  const directory = page.getByRole('navigation', { name: 'Páginas del directorio' });
+  await expect(directory).toContainText('1–25 de 26');
+  await directory.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(directory).toContainText('26–26 de 26');
+  await page.getByRole('link', { name: `${prefix} 26`, exact: true }).click();
+  const history = page.getByRole('region', { name: 'Historial de simulaciones' });
+  await expect(history.getByRole('listitem')).toHaveCount(25);
+  const next = history.getByRole('button', { name: 'Siguiente' });
+  await page.route(`**/api/customers/${id}?page=2`, (route) => route.abort(), { times: 1 });
+  await next.click();
+  await history.getByRole('button', { name: 'Reintentar historial' }).click();
+  await expect(history.getByRole('listitem')).toHaveCount(1);
+  await expect(history).toContainText('26–26 de 26');
+  await page.locator('[name=activeUsers]').fill('90');
+  await page.getByRole('button', { name: 'Guardar simulación' }).click();
+  await expect(history).toContainText('1–25 de 27');
+  await expect(history.getByRole('listitem').first()).toContainText('90 usuarios');
+  await page.getByRole('link', { name: 'Directorio de clientes' }).click();
+  await expect(directory).toContainText('26–26 de 26');
+  await search.fill(`${prefix} 01`);
+  await expect(page.getByRole('link', { name: `${prefix} 01`, exact: true })).toBeVisible();
+  await expect(directory).toBeHidden();
+
+  await page.goto('/#/control');
+  await page.getByLabel('Clave de administración').fill(process.env.ROAMS_E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  const admin = page.getByRole('navigation', { name: 'Páginas de empresas' });
+  await admin.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(admin).toContainText('26–');
+  const row = page.locator('.admin-list li').first();
+  const name = await row.locator('strong').textContent();
+  await row.getByRole('button', { name: 'Editar' }).click();
+  await expect(page.getByLabel('Razón social')).toHaveValue(name);
+});
+
 test('el catálogo configura los planes, sus tramos, los países y las unidades monetarias', async ({
   page,
 }) => {
@@ -207,11 +416,12 @@ test('el catálogo configura los planes, sus tramos, los países y las unidades 
     ...company,
     pricingTiers: tiers,
     taxRate: 0.1,
+    historyPage: { page: 1, pageSize: 25, total: 1 },
     simulations: [
       {
         id: 5,
         customerId: 98,
-        createdAt: '2026-01-05T12:00:00.000Z',
+        createdAt: 'fecha antigua ilegible',
         activeUsers: 1,
         storageGb: 0,
         apiCalls: 0,
@@ -225,7 +435,7 @@ test('el catálogo configura los planes, sus tramos, los países y las unidades 
   await page.route('**/api/catalog', (route) => route.fulfill({ json: catalog }));
   await page.route('**/api/catalog', (route) => route.abort(), { times: 1 });
   await page.route('**/api/customers', (route) => route.fulfill({ status: 201, json: company }));
-  await page.route('**/api/customers/98', (route) => route.fulfill({ json: detail }));
+  await page.route('**/api/customers/98?page=1', (route) => route.fulfill({ json: detail }));
   await page.route(exchangeUrl, (route) => route.fulfill({ json: quotes({ JPY: 10 }) }));
 
   await page.goto('/');
@@ -263,6 +473,7 @@ test('el catálogo configura los planes, sus tramos, los países y las unidades 
   await expect(page.getByRole('region', { name: 'Historial de simulaciones' })).toContainText(
     yen.format(110),
   );
+  await expect(page.getByText('Fecha no disponible')).toBeVisible();
   tiers[0].unitCents = 355;
   await page.getByRole('link', { name: 'Directorio de clientes' }).click();
   await expect(tariffs).toContainText('3,55 €');
@@ -277,11 +488,12 @@ test('una tarifa modificada exige revisar el importe antes de guardar', async ({
     taxId: '422260208',
     email: 'ventas@example.test',
     simulations: [],
+    historyPage: { page: 1, pageSize: 25, total: 0 },
     taxRate: 0.2,
     pricingTiers: [{ fromUser: 1, unitCents: 500 }],
   };
   let visits = 0;
-  await page.route('**/api/customers/64', (route) => {
+  await page.route('**/api/customers/64?page=1', (route) => {
     visits++;
     if (visits === 2) return route.abort();
     if (visits > 2) {

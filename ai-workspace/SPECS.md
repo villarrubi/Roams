@@ -125,3 +125,31 @@ Preguntas originales de la especificación. A 3 de diciembre de 2026 la implemen
 3. **Países y fiscalidad.** ¿Qué países y tipos impositivos debe contemplar el simulador? Fuera de España, ¿qué validación esperáis para el identificador fiscal?
 4. **Historial en divisas.** Al consultar un presupuesto guardado en otra divisa, ¿debe mostrarse el importe original con el cambio del día en que se guardó o recalcularse con el cambio actual?
 5. **Optimización.** Cuando habláis de «optimizar» la suscripción, ¿basta con que el comercial pruebe distintos consumos y compare costes o esperáis que la herramienta recomiende un plan automáticamente?
+
+## 8. Administración del espacio comercial
+
+El panel privado permite crear, editar y eliminar empresas, planes, tarifas con sus tramos, países y monedas. Las operaciones administrativas requieren autenticación en la API. El navegador y el servidor validan los campos comerciales y de configuración. Se aceptan nombres con apóstrofos y los valores se enlazan a parámetros en SQLite.
+
+Al borrar una empresa se confirma el número de simulaciones afectadas. Una tarifa, un plan, un país o una moneda con referencias se conserva hasta que se reasignen sus dependencias. Al editar precios o impuestos se preservan los presupuestos guardados. Dos ediciones simultáneas del mismo registro deben detectar si el valor leído ha cambiado.
+
+Cada moneda extranjera puede tener una cotización manual positiva en unidades por euro. Al retirarla vuelve a usarse el proveedor. En ambos casos los presupuestos se guardan en euros. [Acceso y operaciones](../README.md#panel-de-administración)
+
+## 9. Identidad, permisos y auditoría
+
+Cada persona accede por correo y contraseña desde un navegador normal. La API valida el formato del correo y comprueba la contraseña contra el verificador de esa cuenta en SQLite. El titular puede cambiar la contraseña desde el panel. Las sesiones anteriores se revocan tras cambios de contraseña, bloqueo o modificación de roles. Administración maestra puede crear cuentas con correo único, contraseña inicial y uno o varios roles desde el panel. También puede combinar los roles de una cuenta y debe conservarse un acceso de administración habilitado.
+
+Las escrituras administrativas requieren una confirmación de contraseña de un solo uso vinculada a la sesión y a la operación. El cambio y el evento de auditoría se confirman juntos en SQLite. El historial identifica al actor mediante su identificador interno. [Acceso al panel](../README.md#panel-de-administración)
+
+Las cuentas con el rol de administración maestra también presentan una llave WebAuthn al entrar y al confirmar cada escritura del panel. Una invitación privada de la consola y la contraseña autorizan el registro inicial. El correo solo restablece la contraseña. La reposición de la llave desde la consola revoca la anterior y las sesiones abiertas. [Activación y reposición](../README.md#segundo-factor-de-administración)
+
+Todos los roles tienen acceso a **Mi perfil**, donde el titular consulta su correo, identificador, roles y permisos efectivos y puede cambiar la contraseña. **Mi actividad** muestra los eventos atribuidos a la cuenta autenticada con búsqueda, filtros y paginación.
+
+El formulario de acceso permite solicitar un enlace por correo. Las direcciones registradas, desconocidas o bloqueadas reciben la misma respuesta pública. El enlace caduca a los 15 minutos y solo sirve para restablecer la contraseña de la cuenta que lo solicitó. En altas, cambios y restablecimientos se exigen entre 16 y 256 caracteres con mayúscula, minúscula, número y símbolo. Una contraseña anterior sigue permitiendo el acceso hasta que se cambie.
+
+Cinco intentos de inicio de sesión con contraseña incorrecta en menos de cinco minutos obligan al titular a cambiarla antes de volver a usar el panel. El recuento pertenece a la cuenta e incluye los fallos recientes aunque haya habido un acceso correcto entre ellos. El titular puede completar el cambio mediante la recuperación por correo. Las cuentas sin administración maestra también pueden completarlo con la contraseña actual. El correo conserva la llave previamente vinculada. Las sesiones previas pierden acceso desde el quinto fallo.
+
+## 10. Criterios de entrega y recuperación
+
+- Un clon vacío de la revisión entregada permite instalar con `npm ci`, pasar `npm run check`, arrancar la aplicación, vincular la primera llave de administración y volver a entrar con ella. El commit contiene las migraciones, las pruebas y el README. Las bases de operación y los secretos del servicio quedan fuera de Git.
+- Ante la pérdida del equipo se puede recuperar en otra máquina una copia de los clientes, los presupuestos y la clave de auditoría. El operador contrasta una ficha y sus importes, verifica la cadena preexistente y comprueba que puede continuarla desde el nuevo perfil de servicio.
+- En la instalación del cliente, una cuenta con buzón real recibe el enlace, lo abre en el dominio HTTPS previsto, cambia su contraseña y vuelve a entrar con el rol y los factores que le corresponden. La sesión anterior queda revocada y un segundo canje del enlace se rechaza. [Procedimiento de aceptación](../README.md#aceptación-en-la-instalación-del-cliente)

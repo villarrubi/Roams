@@ -1,0 +1,73 @@
+.profile-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 1.25rem;
+}
+.profile-overview h2 {
+  font-size: 0.9rem;
+  color: var(--muted);
+  letter-spacing: 0;
+  margin-bottom: 0.6rem;
+}
+.profile-email {
+  margin-bottom: 0.2rem;
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+.profile-overview p {
+  overflow-wrap: anywhere;
+}
+.profile-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.profile-permissions {
+  margin-top: 1.15rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.profile-permissions summary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--accent-hover);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.profile-permissions dl {
+  margin-top: 0.9rem;
+  display: grid;
+  gap: 0.55rem;
+  font-size: 0.9rem;
+}
+.profile-permissions dl div {
+  display: grid;
+  grid-template-columns: 10rem 1fr;
+  gap: 0.2rem 0.7rem;
+}
+.profile-permissions dt {
+  font-weight: 650;
+}
+.personal-history {
+  margin-top: 1.25rem;
+}
+.personal-history .audit-actor {
+  display: none;
+}
+.personal-history .audit-event summary {
+  grid-template-columns: 3.2rem minmax(0, 1fr) 0.7rem;
+}
+@media (max-width: 46rem) {
+  .profile-overview {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 1rem;
+  }
+  .profile-permissions dl div {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,8 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
+import { randomBytes } from 'node:crypto';
 
 const api = 'http://127.0.0.1:4311';
 const web = 'http://127.0.0.1:4312';
 const dev = 'http://127.0.0.1:4313';
+process.env.ROAMS_E2E_PASSWORD ??= randomBytes(24).toString('hex');
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -18,8 +20,11 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'node backend/server.js',
-      env: { HOST: '127.0.0.1', PORT: '4311', DB_PATH: ':memory:' },
+      command: 'node tests/fixtures/browser-api.js',
+      env: {
+        HOST: '127.0.0.1',
+        PORT: '4311',
+      },
       url: `${api}/customers`,
     },
     {

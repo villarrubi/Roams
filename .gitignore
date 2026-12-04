@@ -5,7 +5,16 @@ data/
 *.sqlite-journal
 *.sqlite-shm
 *.sqlite-wal
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.cred
+*.cred.staff
+*.age
+*.agekey
 .env
-.env.local
+.env.*
+!.env.example
 playwright-report/
 test-results/

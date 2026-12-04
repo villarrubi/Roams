@@ -1,6 +1,6 @@
 # Contrato de la API
 
-La dirección local de la API es `http://127.0.0.1:3001`. El frontend usa las mismas rutas con el prefijo `/api` a través de Vite. Los cuerpos de los dos `POST` se envían como objetos JSON en UTF-8. Todas las respuestas llevan `Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store` y un identificador de petición en `X-Request-Id`. [Rutas y respuestas](../backend/api.js)
+La dirección local de la API es `http://127.0.0.1:3001`. El frontend usa las mismas rutas con el prefijo `/api` a través de Vite. Los cuerpos se envían como objetos JSON en UTF-8 con `Content-Type: application/json`. Otro tipo de contenido devuelve `415`. Todas las respuestas llevan `Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store` y un identificador de petición en `X-Request-Id`. [Rutas y respuestas](../backend/api.js)
 
 ## Consultar la parametría
 
@@ -50,9 +50,13 @@ En España se admiten DNI, NIE, NIF personales de las series K/L/M y NIF de enti
 
 Al omitir `q` o dejarlo vacío, la API devuelve el directorio completo. Los resultados se ordenan por nombre normalizado y, en caso de empate, por identificador interno. Una búsqueda sin coincidencias devuelve `200` con `[]`.
 
+El directorio web usa `GET /customers?q=Boreal&page=1`. Con `page`, la respuesta incluye `items`, `page`, `pageSize` (25) y `total` de coincidencias de la búsqueda. La numeración empieza en 1. Si la página solicitada supera la última, se devuelve la última disponible. Una búsqueda vacía de resultados devuelve la página 1 con `items: []` y `total: 0`. Un valor de página que no sea un entero positivo seguro devuelve `422` en el campo `page`.
+
 ## Consultar la ficha
 
 **`GET /customers/1`** devuelve `200` con los datos del cliente en el primer nivel del objeto. Añade el tipo vigente del país en `taxRate`, los tramos vigentes del plan en `pricingTiers` y el historial de más reciente a más antiguo en `simulations`. En el ejemplo francés, `taxRate` es `0.2` y el historial empieza vacío. Cada elemento de `pricingTiers` tiene la misma forma que un elemento de `tariffs[].tiers` del catálogo. Después de guardar, cada simulación tiene la forma de la respuesta siguiente.
+
+La ficha web usa `GET /customers/1?page=1`. En esta variante, `simulations` contiene hasta 25 simulaciones y `historyPage` indica `page`, `pageSize` y `total` para esa empresa. Se aplican las mismas reglas de paginación que en el directorio.
 
 ## Guardar una simulación
 
@@ -86,7 +90,40 @@ Opcionalmente, el cliente HTTP puede añadir `"expectedQuote": {"baseCents": 140
 }
 ```
 
+## Administración
+
+En una instalación con cuentas personales, `GET /auth/mode` devuelve el origen configurado. `POST /auth/login` requiere `email` y `password`. La API comprueba la contraseña contra el verificador del correo en SQLite. Tras completar los factores exigidos por el rol, devuelve un token bearer con 30 minutos de vigencia. Se envía en `Authorization`. `POST /auth/logout` lo revoca. `POST /auth/password` requiere la sesión, la contraseña actual en `password` y la nueva en `newPassword`, y revoca las sesiones anteriores del titular. Un acceso incorrecto devuelve `401`, un permiso insuficiente devuelve `403` y el límite de intentos devuelve `429`.
+
+Las contraseñas nuevas del equipo admiten entre 16 y 256 caracteres Unicode y requieren una mayúscula, una minúscula, un dígito y un signo de puntuación o símbolo. Los espacios están permitidos.
+
+Para administración maestra, `POST /auth/login` y `POST /auth/confirm` devuelven `202` con `flow`, `action` y `options` cuando procede verificar la llave de acceso. El navegador usa las opciones WebAuthn y envía `{flow, response}` a `POST /auth/passkey/login` o, con el mismo bearer, a `POST /auth/passkey/confirm`. Cada reto dura dos minutos y admite un solo intento. La sesión o la aprobación solo se entregan tras la firma verificada. En el primer acceso se incluye `enrollmentCode` junto a la contraseña. Tras registrar el dispositivo, la API devuelve otro reto para comprobar su primera firma.
+
+La API comparte cuatro plazas de cálculo de contraseña entre accesos, altas y cambios. Si todas están ocupadas, responde con `429` y se puede reintentar. Al restablecer la clave por correo se limpian los fallos completados de esa cuenta. Las peticiones en curso y los límites por dirección de red conservan su vigencia.
+
+Al quinto inicio de sesión fallido de una cuenta en una ventana móvil de cinco minutos, la API exige cambiar su contraseña y deniega el uso de las sesiones existentes. Los intentos con una clave incorrecta mantienen el error genérico. Cuando una cuenta con administración maestra tiene el cambio pendiente, tanto el acceso con la clave correcta como el cambio obligatorio por contraseña devuelven `403` con el campo `recovery`. El titular puede restablecer la contraseña por correo o desde la consola del servidor y después debe presentar su llave. Para los demás roles, si se presenta la contraseña correcta de una cuenta con cambio pendiente, `POST /auth/login` devuelve `403` con el campo `passwordChangeRequired`. El panel pide elegir una contraseña distinta. `POST /auth/required-password` recibe `email`, `password` y `newPassword`, comprueba de nuevo la credencial y devuelve `200` con `ok: true` al guardarla. El titular inicia sesión con la nueva contraseña. También puede usar el enlace de recuperación.
+
+- `POST /auth/forgot-password` recibe un objeto JSON con `email` y responde `202` con `ok: true` y el mismo mensaje para todas las direcciones. Las cuentas activas con correo personal pueden recibir hasta tres enlaces por hora. La API admite hasta veinte solicitudes por hora y dirección de red y 256 por instalación. Para el límite de red se usa la IP de la conexión, que puede pertenecer al proxy compartido.
+- `POST /auth/reset-password` recibe `token` y `newPassword`. Devuelve `200` con `ok: true` al completar el cambio, `400` para un enlace inválido, usado o caducado y `422` cuando la contraseña incumple la política. Un cambio válido revoca los enlaces y sesiones del titular y requiere iniciar sesión de nuevo.
+
+Las escrituras en `/admin/` requieren `X-Roams-Approval`. El cliente obtiene ese valor llamando a `POST /auth/confirm` con su sesión, su contraseña y el `digest` SHA-256 de la operación, la ruta, la revisión y los datos. Caduca al minuto y se consume una vez.
+
+Cualquier cuenta con sesión puede consultar `GET /auth/me` para leer su `login`, `email` y `roles`. `GET /auth/me/audit` acepta los mismos filtros y cursores que la auditoría del equipo. La sesión determina el actor de los eventos, los recuentos y la secuencia de referencia.
+
+`GET /admin/audit` devuelve hasta 40 eventos en orden descendente. Admite `scope` (`all`, `changes`, `activity` o `denied`), `limit` de 1 a 40 y `q` para buscar por acción, actor, destinatario, identificador de petición o número de evento con el formato `#123`. La respuesta incluye los recuentos de la búsqueda en `counts`. Para continuar desde la misma posición en el historial, envía `next` como `before` junto con el `snapshot` recibido. `GET /admin/audit/verify` comprueba la cadena HMAC y las firmas históricas. Ambos recursos requieren administración o auditoría.
+
+`GET /admin/data` devuelve las colecciones permitidas por el perfil. Administración y comercial reciben empresas y catálogo, catálogo recibe su parametría y auditoría recibe un objeto vacío. Administración maestra recibe además `accounts` con las asignaciones. Los roles de una persona se acumulan. `POST /admin/accounts` requiere administración maestra y confirmación de la operación. Recibe `email`, `password` y `roles`. Devuelve `201` con el identificador de auditoría o `409` si el correo ya está registrado. `PUT /admin/accounts/{login}/roles` acepta `{"roles":["catalog","sales"]}`. Requiere el rol maestro, `If-Match` con la revisión de la cuenta y la confirmación con contraseña. La asignación revoca las sesiones anteriores del titular y queda registrada con los roles anteriores y nuevos. Cada registro editable incluye una `revision`. Se crea con `POST /admin/{colección}`, se modifica con `PUT /admin/{colección}/{clave}` y se elimina con `DELETE` sobre esa misma ruta. La clave es el código para países y monedas y el identificador numérico para las demás colecciones. Tanto la edición como el borrado requieren la revisión leída entre comillas en la cabecera `If-Match`. Una revisión obsoleta o una referencia en uso devuelve `409`.
+
+El panel usa `GET /admin/data?page=1`. Para los perfiles con acceso a empresas, `customers` contiene hasta 25 fichas con sus revisiones y `customerPage` indica `page`, `pageSize` y `total`. Las demás colecciones dependen de los permisos habituales.
+
+Los precios de los tramos se envían en céntimos (`unitCents`), el impuesto como fracción (`taxRate`) y el cambio manual en unidades de la moneda por euro (`manualRate`). Un valor nulo en este último campo reactiva la cotización automática. [Configuración y uso del panel](../README.md#panel-de-administración)
+
 ## Errores
+
+Las cuentas personales admiten ocho comprobaciones fallidas o en curso por correo y treinta y dos por dirección de conexión durante cinco minutos. Al alcanzar un límite, la API responde con `429` y `Retry-After` indica la espera en segundos. La reserva se comparte entre procesos que usan la misma base y la misma clave protegida. Una autenticación correcta libera su reserva y limpia los fallos anteriores a efectos del límite de ocho. Los fallos de inicio de sesión siguen contando para el cambio obligatorio hasta cumplir cinco minutos o cambiar la contraseña. La IP conserva sus fallos hasta la caducidad. El límite de cuatro comprobaciones de contraseña simultáneas por proceso y el límite de capacidad pueden devolver otro `429` sin cabecera de espera.
+
+El límite de cada cuerpo JSON es de 65.536 bytes en UTF-8. Si `Content-Length` supera ese límite, la API responde con `413` al recibir las cabeceras. Un cliente que use `Expect: 100-continue` puede esperar la respuesta antes de subir el cuerpo. En una transferencia por fragmentos, la API cuenta los bytes recibidos y cierra la conexión tras responder si se excede el límite.
+
+El servidor HTTP da 10 segundos para recibir las cabeceras y 30 segundos en total para recibir la petición. Node comprueba los plazos cada segundo. Una recepción que caduca puede devolver un `408` directamente desde el servidor HTTP. [Plazos del servidor HTTP de Node](https://nodejs.org/docs/latest-v24.x/api/http.html#serverrequesttimeout)
 
 | Estado | Cuándo se devuelve                                                                                                 | Campo que orienta la corrección |
 | ------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
@@ -97,6 +134,7 @@ Opcionalmente, el cliente HTTP puede añadir `"expectedQuote": {"baseCents": 140
 | `422`  | El JSON tiene una forma incorrecta, falta un campo, falla una validación o el país carece de impuesto configurado. | `body` o el nombre del campo    |
 | `500`  | Fallo interno al procesar la operación.                                                                            | `server`                        |
 | `503`  | SQLite sigue ocupado. La respuesta incluye `Retry-After: 1` y permite volver a intentar la operación.              | `database`                      |
+| `503`  | No se pudo registrar la operación en la auditoría obligatoria.                                                     | `audit`                         |
 
 Por ejemplo, enviar `422 260 209` en el alta francesa produce `422` con el siguiente cuerpo.
 
@@ -106,4 +144,6 @@ Por ejemplo, enviar `422 260 209` en el alta francesa produce `422` con el sigui
 }
 ```
 
-El registro del servidor contiene la operación, el estado y el mismo identificador que la cabecera `X-Request-Id`. Eso permite localizar una petición fallida a partir de la respuesta. [Pruebas del contrato](../tests/api.test.js)
+El registro del servidor contiene la operación, el estado y el mismo identificador que la cabecera `X-Request-Id`. Para los errores internos incluye la categoría del fallo y, si procede, el código numérico de SQLite. Una conexión interrumpida antes de terminar la respuesta se registra con el mismo identificador y el resultado `conexion_interrumpida`. [Pruebas del contrato](../tests/api.test.js)
+
+Si la confirmación de un guardado se pierde o llega incompleta, el cliente puede consultar el historial de la empresa para comprobar el resultado antes de repetir el envío.

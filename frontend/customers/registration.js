@@ -1,8 +1,17 @@
 import { request } from '../api.js';
+import { catalogLookup, customerLimits, readCustomer } from '../../shared/customer-validation.js';
 import { back, clearErrors, displayErrors, escapeHtml, fieldError } from '../ui.js';
 
 export function showRegistration(root, signal, { countries, plans }) {
-  document.title = 'Nueva empresa · SaaS-O-Matic';
+  document.title = 'Nueva empresa · Roams';
+  if (!countries.length || !plans.length) {
+    const missing = [!countries.length && 'un país', !plans.length && 'un plan']
+      .filter(Boolean)
+      .join(' y ');
+    root.innerHTML = `${back}<section class="panel empty"><h1>Alta no disponible</h1>
+      <p role="status">Falta configurar ${missing} para poder registrar empresas.</p></section>`;
+    return;
+  }
   root.innerHTML = `${back}
     <div class="page-heading"><div><h1>Nueva empresa</h1><p>Registra sus datos para preparar y guardar presupuestos.</p></div></div>
     <section class="panel registration"><form>
@@ -22,6 +31,8 @@ export function showRegistration(root, signal, { countries, plans }) {
     <button class="button primary" type="submit">Registrar empresa</button></div>
     </form></section>`;
   const form = root.querySelector('form');
+  for (const name of ['companyName', 'taxId', 'email'])
+    form.elements[name].maxLength = customerLimits[name];
   const button = form.querySelector('button');
   function showHint() {
     const country = countries.find(({ code }) => code === form.elements.country.value);
@@ -36,9 +47,9 @@ export function showRegistration(root, signal, { countries, plans }) {
     button.disabled = true;
     button.textContent = 'Registrando…';
     try {
-      const customer = await request('/customers', {
-        body: Object.fromEntries(new FormData(form)),
-      });
+      const body = Object.fromEntries(new FormData(form));
+      readCustomer(body, catalogLookup({ countries, plans }));
+      const customer = await request('/customers', { body });
       if (!signal.aborted) location.hash = `/clientes/${encodeURIComponent(customer.id)}`;
     } catch (error) {
       if (!signal.aborted) displayErrors(form, error);
