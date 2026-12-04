@@ -1,23 +1,25 @@
-# Facturación y divisas
+# Cómo se calcula el presupuesto
 
-El plan del cliente determina la tarifa mensual. Cada usuario se factura al precio de la franja que ocupa. Los tramos proceden de SQLite. El algoritmo reparte los usuarios entre las franjas y multiplica la cantidad asignada a cada una por su precio unitario. El almacenamiento y las llamadas se guardan como datos de consumo. La siguiente tabla corresponde a la tarifa inicial que comparten Esencial y Profesional. [Mantenimiento de las tarifas](parametria.md)
-
-| Posición       | Precio por usuario | Ejemplo de base al cruzar el límite      |
-| -------------- | -----------------: | ---------------------------------------- |
-| 1 a 10         |               10 € | 10 usuarios suman 100 €                  |
-| 11 a 50        |                8 € | 11 usuarios suman 108 € y 50 suman 420 € |
-| A partir de 51 |                5 € | 51 usuarios suman 425 €                  |
+La **base mensual** depende de los usuarios activos y de la tarifa asignada al plan. Cada usuario se cobra al precio del tramo que ocupa. El almacenamiento en GB y las llamadas a la API se guardan como referencia para identificar el escenario. El impuesto se aplica una vez sobre la base completa, con el porcentaje configurado para el país de la empresa.
 
 ## De 15 usuarios a 168 euros
 
-1. **Base.** Los diez primeros usuarios cuestan 100 € y los cinco siguientes, 40 €. La base es 14.000 céntimos.
-2. **Impuesto.** El catálogo del simulador asigna `0.20` a Francia y `0.21` a España. Con la empresa francesa se aplica el 20 % una vez a los 14.000 céntimos. El impuesto es 2.800 céntimos.
-3. **Total.** La suma da 16.800 céntimos. En España, el mismo consumo da 2.940 céntimos de impuesto y un total de 16.940. Cero usuarios produce una base, un impuesto y un total de cero.
+En el catálogo inicial, los planes Esencial y Profesional comparten la siguiente tarifa.
 
-El impuesto se redondea al céntimo más cercano y el medio céntimo se redondea hacia arriba. Por ejemplo, con una base de 1.000 céntimos y un tipo de prueba de `0.0105`, el impuesto exacto es 10,5 céntimos y se guardan 11. El total resultante es 1.011 céntimos. [Implementación](../shared/billing.js) · [Ejemplos y fuentes del catálogo](../ai-workspace/SPECS.md)
+| Usuarios           | Precio mensual por cada usuario del tramo |                          Base acumulada de ejemplo |
+| ------------------ | ----------------------------------------: | -------------------------------------------------: |
+| Del 1 al 10        |                                   10,00 € |                       10 usuarios cuestan 100,00 € |
+| Del 11 al 50       |                                    8,00 € | 11 usuarios cuestan 108,00 € y 50 cuestan 420,00 € |
+| Del 51 en adelante |                                    5,00 € |                       51 usuarios cuestan 425,00 € |
+
+Para 15 usuarios, las primeras diez plazas suman 100,00 € y las cinco siguientes, 40,00 €. La base es **140,00 €**. Con el 20 % configurado para Francia en la demo, el impuesto es **28,00 €** y el **total mensual es 168,00 €**. Con el 21 % configurado para España, el mismo consumo da 29,40 € de impuesto y 169,40 € de total. Con cero usuarios, los tres importes son cero.
+
+El impuesto se redondea una vez al céntimo más cercano. Si cae justo a medio céntimo, se redondea hacia arriba. Al guardar se conservan el consumo, el tipo aplicado y los importes en EUR. Un cambio posterior del catálogo afecta a los cálculos nuevos. [Gestión del catálogo](parametria.md)
 
 ## Conversión en pantalla
 
-La ficha solicita `https://open.er-api.com/v6/latest/EUR`. Por cada euro, la respuesta indica cuántas unidades de la moneda destino corresponden. El selector usa las monedas de SQLite. La pantalla convierte por separado base, impuesto y total, y redondea cada resultado con los decimales de `currencies.minorUnits`. Con 16.800 céntimos y un cambio de 1,10 se muestran 184,80 USD.
+El selector de divisa convierte por separado la base, el impuesto y el total. Un cambio de 1,10 USD por EUR significa que cada euro equivale a 1,10 dólares. Sobre 168,00 € verás **184,80 USD**. Cada importe se redondea a los decimales configurados para la moneda de destino.
 
-Un fallo o una respuesta parcial deja disponibles EUR y las monedas con cotización válida. Al volver a consultar el historial en otra divisa, el equivalente puede variar con la cotización cargada. El importe original y el impuesto aplicado se recuperan de SQLite. [Conversión y consulta al proveedor](../frontend/simulations/currency.js)
+La ficha da prioridad al **cambio manual** si el responsable del catálogo lo ha configurado. Para el resto de las monedas extranjeras usa la cotización disponible de ExchangeRate-API. Si el proveedor falla, EUR y las monedas con un cambio válido siguen disponibles. Puedes reintentar la consulta desde la ficha.
+
+Al volver a consultar un presupuesto en USD, su equivalente puede variar con la cotización. Selecciona EUR para comparar el precio histórico con la oferta original. [Consultar el historial](casos-de-uso.md#recuperar-un-presupuesto-en-otra-visita)

@@ -6,12 +6,13 @@ import { FieldError, OperatorError } from '../shared/errors.js';
 import { adminAccess, localRequest } from './admin-auth.js';
 import { isDatabaseBusy } from './database.js';
 import { HttpError, securityHeaders } from './http.js';
-import { readConsumption } from './validation.js';
+import { readConsumption, readVerifiedCustomer } from './validation.js';
 import { canWrite, hasRole, readStaffRoles } from '../shared/staff-policy.js';
 import { makeStaffVerifier } from './admin-password.js';
 import { staffAccess } from './staff-auth.js';
 import { passwordRecovery } from './password-recovery.js';
 import { recoveryNotice } from '../shared/password-recovery.js';
+import { spanishCensusTaxId } from '../shared/tax-id.js';
 
 const maxBodyBytes = 64 * 1024;
 const httpLimits = {
@@ -108,7 +109,14 @@ function auditPage(store, params, actorLogin) {
   return store.audit.page(before, { ...filters, actorLogin });
 }
 
-export function createApi(store, log = console.info, adminVerifier, config = null, mailer = null) {
+export function createApi(
+  store,
+  log = console.info,
+  adminVerifier,
+  config = null,
+  mailer = null,
+  verifyCensus = null,
+) {
   if (Boolean(config) !== store.audit.active())
     throw new OperatorError(
       'Revisa la configuración protegida de las cuentas y la base seleccionada.',
@@ -154,6 +162,15 @@ export function createApi(store, log = console.info, adminVerifier, config = nul
     }
     function auditedRead(action, details) {
       return staff ? write(action, details) : read(action);
+    }
+    async function identifyCustomer(body) {
+      if (!spanishCensusTaxId(body.taxId)) return;
+      const { taxId, taxHolderName } = read(() => readCustomer(body, store));
+      if (!taxHolderName) return;
+      if (!verifyCensus)
+        throw new HttpError(503, 'census', 'La consulta censal de la AEAT no está configurada.');
+      // La consulta de red termina antes de reservar la escritura en SQLite.
+      return verifyCensus(taxId, taxHolderName);
     }
     response.once('finish', () =>
       log(JSON.stringify({ operation, requestId, status: response.statusCode, ...diagnostic })),
@@ -371,6 +388,8 @@ export function createApi(store, log = console.info, adminVerifier, config = nul
           if (staff) authorize(canWrite(actor.roles, resource, method));
           const body = method === 'DELETE' ? null : await readJson(request);
           const confirmation = staff?.takeApproval(request, actor, url.pathname, body);
+          const identifiedTaxId =
+            resource === 'customers' && body ? await identifyCustomer(body) : undefined;
           let previous;
           write(
             () => {
@@ -381,6 +400,7 @@ export function createApi(store, log = console.info, adminVerifier, config = nul
                 method,
                 body,
                 request.headers['if-match'],
+                identifiedTaxId,
               );
             },
             (target) => ({
@@ -402,8 +422,9 @@ export function createApi(store, log = console.info, adminVerifier, config = nul
       } else if (request.method === 'POST' && url?.pathname === '/customers') {
         operation = 'crear_cliente';
         const body = await readJson(request);
+        const identifiedTaxId = await identifyCustomer(body);
         const customer = write(
-          () => store.addCustomer(readCustomer(body, store)),
+          () => store.addCustomer(readVerifiedCustomer(body, store, identifiedTaxId)),
           (row) => ({ target: row.id, resource: 'customers' }),
         );
         sendJson(response, 201, customer);

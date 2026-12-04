@@ -28,16 +28,16 @@ participant "currency.js" as FX
 participant "ExchangeRate-API" as P
 participant "shared/billing.js" as B
 UI -> FX : getRates(monedas, señal)
-alt Caché completa y vigente
+alt Todas con cambio manual o caché automática vigente
   FX --> UI : Tipos ya cargados
 else Se necesitan cotizaciones
   FX -> P : GET /v6/latest/EUR
   alt Respuesta válida, completa o parcial
     P --> FX : Cotizaciones recibidas con base EUR
-    FX --> UI : EUR y cotizaciones válidas del catálogo
+    FX --> UI : EUR, tipos manuales y cotizaciones válidas
   else Fallo o respuesta no utilizable
-    FX --> UI : Error de consulta
-    UI -> UI : Usar EUR y ofrecer Reintentar
+    FX --> UI : EUR y tipos manuales disponibles
+    UI -> UI : Indicar las divisas que faltan y ofrecer Reintentar
   end
 end
 opt USD disponible
@@ -55,7 +55,7 @@ end
 title CU-04 · Consultar el equivalente en otra moneda
 start
 :Mostrar la ficha en EUR;
-:Recuperar los tipos de la caché vigente\no consultar al proveedor;
+:Cargar los cambios manuales y buscar los restantes\nen la caché vigente o en el proveedor;
 :Habilitar las monedas con cotización válida;
 if (¿Está disponible la divisa deseada?) then (sí)
   :Elegir la moneda y convertir desde EUR;

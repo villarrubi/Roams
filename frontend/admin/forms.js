@@ -1,4 +1,5 @@
 import { readAdminValues, taxSchemes } from '../../shared/admin-validation.js';
+import { censusField } from '../customers/census-field.js';
 import { customerLimits } from '../../shared/customer-validation.js';
 import { FieldError } from '../../shared/errors.js';
 import { escapeHtml, fieldError } from '../ui.js';
@@ -61,6 +62,7 @@ export function editFields(resource, item, data) {
         item.taxId,
         `required maxlength="${customerLimits.taxId}"`,
       ),
+      censusField,
       select(
         'plan',
         'Plan',

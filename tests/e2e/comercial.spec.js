@@ -270,6 +270,15 @@ test('el alta conserva el formulario y distingue una validación de un fallo int
   const reference = '447120fb-7efa-4af0-b807-f1574ef3cd94';
   let attempts = 0;
   await page.route('**/api/customers', (route) => {
+    const body = route.request().postDataJSON();
+    if (body.taxId === 'KA234567L') {
+      expect(body.taxHolderName).toBe('Prueba Censal Alba');
+      return route.fulfill({
+        status: 503,
+        json: { errors: [{ field: 'census', message: 'Consulta censal no disponible.' }] },
+      });
+    }
+    expect(body.taxHolderName).toBeUndefined();
     attempts++;
     if (attempts === 1)
       return route.fulfill({
@@ -285,17 +294,29 @@ test('el alta conserva el formulario y distingue una validación de un fallo int
   await page.goto('/#/clientes/nuevo');
   await page.locator('[name=companyName]').fill('Empresa de prueba');
   await page.locator('[name=country]').selectOption('ES');
-  await page.locator('[name=taxId]').fill('12345678Z');
+  const taxId = page.locator('[name=taxId]');
+  await taxId.fill('KA234567L');
   await page.locator('[name=email]').fill('ventas@example.test');
   await page.locator('[name=plan]').selectOption('Esencial');
   const submit = page.getByRole('button', { name: 'Registrar empresa' });
+  await submit.click();
+  const holder = page.getByRole('textbox', { name: /Apellidos y nombre del titular/ });
+  await expect(holder).toBeFocused();
+  await expect(taxId).toHaveValue('KA234567L');
+  expect(attempts).toBe(0);
+  await holder.fill('Prueba Censal Alba');
+  await submit.click();
+  await expect(page.getByRole('alert')).toContainText('verificar el NIF con la AEAT');
+  await expect(holder).toHaveValue('Prueba Censal Alba');
+  await taxId.fill('12345678Z');
+  await expect(holder).toBeHidden();
   await submit.click();
   await expect(page.locator('#companyName-error')).toHaveText('Revisa la razón social.');
   await expect(page.locator('[name=companyName]')).toBeFocused();
   await submit.click();
   await expect(page.getByRole('alert')).toContainText(reference);
   await expect(page.getByRole('alert')).not.toContainText('Detalle interno');
-  await expect(page.locator('[name=taxId]')).toHaveValue('12345678Z');
+  await expect(taxId).toHaveValue('12345678Z');
   await expect(submit).toBeEnabled();
 });
 

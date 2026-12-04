@@ -22,6 +22,11 @@ function luhnSum(digits, firstDoubledIndex) {
   return sum;
 }
 
+export function spanishCensusTaxId(value) {
+  const id = normalizeTaxId(value, 'ES_NIF');
+  return /^[KLM][A-Z0-9]{7}[A-Z]$/.test(id) && /[A-Z]/.test(id.slice(1, 8)) ? id : null;
+}
+
 function spanishControl(taxId) {
   if (/^\d{8}[A-Z]$/.test(taxId)) {
     return personalLetters[Number(taxId.slice(0, 8)) % 23];
@@ -32,6 +37,9 @@ function spanishControl(taxId) {
     const series = { Y: 1, Z: 2 }[prefix] ?? 0;
     const number = series * 10_000_000 + Number(digits);
     return personalLetters[number % 23];
+  }
+  if (spanishCensusTaxId(taxId)) {
+    throw new FieldError('taxId', 'Este NIF con letras intermedias requiere verificación censal.');
   }
   if (/^[ABCDEFGHJNPQRSUVW]\d{7}[0-9A-J]$/.test(taxId)) {
     const checkDigit = (10 - (luhnSum(digits, 0) % 10)) % 10;

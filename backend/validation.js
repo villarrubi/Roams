@@ -1,4 +1,17 @@
 import { FieldError } from '../shared/errors.js';
+import { readCustomer } from '../shared/customer-validation.js';
+import { HttpError } from './http.js';
+
+export function readVerifiedCustomer(body, lookup, identifiedTaxId) {
+  const customer = readCustomer(body, lookup);
+  if (customer.taxHolderName && customer.taxId !== identifiedTaxId)
+    throw new HttpError(
+      503,
+      'census',
+      'La verificación censal del NIF está pendiente. Vuelve a intentar el alta.',
+    );
+  return customer;
+}
 
 export function readConsumption(body) {
   const { customerId, activeUsers, storageGb, apiCalls } = body;

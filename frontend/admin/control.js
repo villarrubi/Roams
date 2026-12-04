@@ -2,6 +2,7 @@ import { userMessage } from '../errors.js';
 import { request } from '../api.js';
 import { displayErrors, escapeHtml, fieldError } from '../ui.js';
 import { bindTierEditor, editFields, formValues, sections } from './forms.js';
+import { bindCensusField } from '../customers/census-field.js';
 import { canWrite, sectionsFor } from '../../shared/staff-policy.js';
 import { showAudit } from '../staff/audit.js';
 import { showRoles } from '../staff/roles.js';
@@ -190,6 +191,7 @@ export function showControl(root, signal, identity) {
     const submit = form.querySelector('[type=submit]');
     cancel.onclick = () => reload();
     bindTierEditor(form);
+    if (resource === 'customers' && !remove) bindCensusField(form);
     form.onsubmit = async (event) => {
       event.preventDefault();
       if (submit.disabled) return;

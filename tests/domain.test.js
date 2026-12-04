@@ -140,13 +140,26 @@ test('España comprueba los controles de DNI, NIE, NIF personales y entidades', 
     'N12345674',
     'G1234567D',
     'I12345674',
-    'KA234567L',
     'X11234567L',
     '1.2',
     false,
     undefined,
   ]) {
     assertFieldError('taxId', () => validateTaxId(invalid, 'ES_NIF'));
+  }
+});
+
+test('distingue un NIF personal con letras interiores de un control erróneo o un formato desconocido', () => {
+  for (const taxId of ['es k-a234567-l', 'L123A567Z', 'M123456AB']) {
+    assert.throws(() => validateTaxId(taxId, 'ES_NIF'), {
+      name: 'FieldError',
+      field: 'taxId',
+      message: /letras intermedias.*verificación censal/i,
+    });
+  }
+  assert.throws(() => validateTaxId('K1234567A', 'ES_NIF'), /Revisa el carácter de control/);
+  for (const taxId of ['XA234567L', 'KA2345671', 'K123!567L']) {
+    assert.throws(() => validateTaxId(taxId, 'ES_NIF'), /Introduce un DNI, NIE o NIF/);
   }
 });
 

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Informe SonarQube · SaaS-O-Matic</title
+  ><style>
+    body {
+      margin: 2.5rem auto;
+      padding: 0 1.4rem;
+      max-width: 68rem;
+      font: 16px/1.5 system-ui;
+      color: #17252e;
+    }
+    h1 {
+      line-height: 1.15;
+    }
+    h2 {
+      margin-top: 2rem;
+      font-size: 1.2rem;
+    }
+    th,
+    td {
+      padding: 0.55rem 0.65rem;
+      text-align: left;
+      border-bottom: 1px solid #d5dee0;
+      vertical-align: top;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+    th {
+      background: #edf4f2;
+    }
+    code {
+      overflow-wrap: anywhere;
+    }
+    strong {
+      color: #145645;
+    }
+    .scroll {
+      overflow: auto;
+    }
+    @media print {
+      body {
+        margin: 0;
+      }
+      tr {
+        break-inside: avoid;
+      }
+    }
+  </style>
+  <main>
+    <h1>Calidad del código de SaaS-O-Matic</h1>
+    <p>
+      <strong>Puerta Sonar way aprobada.</strong> Comparación del código local del 4 de diciembre de
+      2026 con el commit <code>e690272</code>. Las tres condiciones se evaluaron sobre 419 líneas
+      nuevas o modificadas, de las cuales Sonar identifica 111 para cubrir con pruebas.
+    </p>
+    <h2>Cambios desde el último commit</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Condición</th>
+          <th>Resultado</th>
+          <th>Umbral</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Incidencias nuevas</td>
+          <td>0</td>
+          <td>0</td>
+          <td>Cumple</td>
+        </tr>
+        <tr>
+          <td>Cobertura nueva</td>
+          <td>84,6 %</td>
+          <td>Al menos 80 %</td>
+          <td>Cumple</td>
+        </tr>
+        <tr>
+          <td>Duplicación nueva</td>
+          <td>0,0 %</td>
+          <td>Hasta 3 %</td>
+          <td>Cumple</td>
+        </tr>
+      </tbody>
+    </table>
+    <h2>Proyecto completo</h2>
+    <p>
+      Sonar mide 84,8 % de cobertura global, 87,9 % de cobertura de líneas, 80,7 % de cobertura de
+      condiciones y 0,0 % de duplicación. El inventario contiene 10 avisos abiertos, presentes
+      también en el análisis de referencia. Los tipos corresponden a la clasificación del
+      analizador.
+    </p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Tipo</th>
+            <th>Archivo y línea en la versión local</th>
+            <th>Regla y observación</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Seguridad</td>
+            <td><code>backend/api.js:240</code></td>
+            <td>
+              <code>javascript:S2068</code><br />Sonar señala una posible contraseña incrustada. En
+              esta línea, cambiar_contrasena identifica el evento de auditoría asociado a la ruta de
+              cambio de contraseña. La revisión del código indica un falso positivo.
+            </td>
+          </tr>
+          <tr>
+            <td>Fiabilidad</td>
+            <td><code>frontend/admin/control.js:161</code></td>
+            <td>
+              <code>javascript:S9383</code><br />Sonar pide manejar explícitamente la promesa
+              devuelta por la llamada asíncrona.
+            </td>
+          </tr>
+          <tr>
+            <td>Fiabilidad</td>
+            <td><code>frontend/admin/forms.js:154</code></td>
+            <td>
+              <code>javascript:S7727</code><br />Sonar pide revisar los argumentos que map pasa a
+              tierRow.
+            </td>
+          </tr>
+          <tr>
+            <td>Fiabilidad</td>
+            <td><code>frontend/customers/directory.js:109</code></td>
+            <td>
+              <code>javascript:S9383</code><br />Sonar pide manejar explícitamente la promesa
+              devuelta por la llamada asíncrona.
+            </td>
+          </tr>
+          <tr>
+            <td>Fiabilidad</td>
+            <td><code>frontend/main.js:159</code></td>
+            <td>
+              <code>javascript:S9383</code><br />Sonar pide manejar explícitamente la promesa
+              devuelta por la llamada asíncrona.
+            </td>
+          </tr>
+          <tr>
+            <td>Fiabilidad</td>
+            <td><code>frontend/simulations/simulator.js:240</code></td>
+            <td>
+              <code>javascript:S9383</code><br />Sonar pide manejar explícitamente la promesa
+              devuelta por la llamada asíncrona.
+            </td>
+          </tr>
+          <tr>
+            <td>Fiabilidad</td>
+            <td><code>frontend/staff/roles.js:71</code></td>
+            <td>
+              <code>javascript:S2871</code><br />Sonar pide indicar un comparador explícito para
+              sort.
+            </td>
+          </tr>
+          <tr>
+            <td>Fiabilidad</td>
+            <td><code>shared/staff-policy.js:19</code></td>
+            <td>
+              <code>javascript:S2871</code><br />Sonar pide indicar un comparador explícito para
+              sort.
+            </td>
+          </tr>
+          <tr>
+            <td>Mantenibilidad</td>
+            <td><code>backend/admin-auth.js:7</code></td>
+            <td>
+              <code>javascript:S1313</code><br />Sonar pide revisar la dirección IP escrita en el
+              código. Corresponde a una dirección de bucle local.
+            </td>
+          </tr>
+          <tr>
+            <td>Mantenibilidad</td>
+            <td><code>frontend/simulations/history.js:15</code></td>
+            <td><code>javascript:S7773</code><br />Sonar recomienda usar Number.NaN.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <h2>Alcance y pruebas</h2>
+    <p>
+      Aplicación y módulos compartidos en backend/, frontend/ y shared/, pruebas en tests/,
+      configuración de Vite y Playwright y flujos de GitHub Actions. Sonar indexó 105 archivos y
+      contabilizó 6934 líneas de código. Perfiles de calidad aplicados: css: Sonar way core, js:
+      Sonar way core, web: Sonar way core, yaml: Sonar way comprehensive.
+    </p>
+    <p>
+      SonarQube Community Build 26.12.0.136340 y SonarScanner CLI 8.5.0.16571 se ejecutaron en una
+      instancia local temporal. La referencia y la copia con los cambios se analizaron por separado.
+      El escáner recibió la cobertura LCOV combinada de 79 pruebas de Node y 34 pruebas de Chromium
+      aprobadas en una copia instrumentada. La medición de cobertura de Sonar pondera líneas y
+      condiciones.
+    </p>
+  </main>
+</html>

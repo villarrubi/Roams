@@ -5,7 +5,13 @@ title CU-01 · Un intento de alta
 start
 :Introducir empresa, país, identificador,\ncorreo y plan;
 |Navegador|
-:Enviar los cinco campos\nmediante POST /customers;
+:Validar los datos con el catálogo de la pantalla;
+if (¿Datos válidos en el formulario?) then (sí)
+  :Enviar los cinco campos mediante POST /customers;
+else (no)
+  :Indicar el campo que se debe corregir;
+  stop
+endif
 |API y SQLite|
 :Leer el JSON y abrir\nla transacción de escritura;
 :Comprobar el país y su esquema,\nel identificador, el correo y el plan;
@@ -35,7 +41,8 @@ control "API y validación" as API
 participant "shared/tax-id.js" as Fiscal
 database "store / SQLite" as DB
 C -> UI : Registrar Taller Boreal (FR)
-UI -> API : POST /customers · cinco campos
+UI -> UI : Validar con el catálogo cargado
+UI -> API : POST /customers · cinco campos válidos en pantalla
 API -> DB : write · BEGIN IMMEDIATE\nConsultar país y esquema
 DB --> API : FR_SIREN y tipo configurado
 API -> Fiscal : validateTaxId(entrada, FR_SIREN)
@@ -45,7 +52,7 @@ alt SIREN válido y restantes datos correctos
   DB --> API : Cliente con id
   API --> UI : 201 · cliente
   UI --> C : Abrir la ficha creada
-else Control incorrecto
+else El control fiscal vigente rechaza la entrada
   Fiscal --> API : FieldError en taxId
   API -> DB : Revertir la transacción
   API --> UI : 422 · campo y motivo
@@ -62,7 +69,8 @@ state "Formulario abierto" as Formulario {
   state "Esperando respuesta" as P
   state "Error visible" as R
   [*] --> E
-  E --> P : enviar [controles válidos]
+  E --> P : enviar [validación local correcta]
+  E --> R : dato inválido en el formulario
   P --> R : rechazo o fallo de conexión
   R --> P : reenviar [controles válidos]
 }

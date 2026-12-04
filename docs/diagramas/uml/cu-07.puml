@@ -2,27 +2,29 @@
 !include estilo.iuml
 title CU-07 · Revisar el precio de un tramo
 hide footbox
-actor Operador as O
-participant "Comando parametro" as CLI
-participant "store / catalog.js" as S
+actor "Operador de catálogo" as O
+boundary "Control" as UI
+control "API" as API
 database "SQLite" as DB
-O -> DB : Consultar el tramo del plan Equipo
-DB --> O : Desde el usuario 6, 900 céntimos
-O -> CLI : Pedir cambio de 900 a 850 para ese tramo
-CLI -> S : updateParameter(tabla, clave, campo, 900, 850)
-S -> DB : Consultar las columnas y su clave
-S -> DB : UPDATE por clave completa y valor leído
-alt Una fila modificada
-  DB --> S : changes = 1
-  S --> CLI : true
-  CLI --> O : Cambio guardado (salida 0)
-else Fila ausente o precio ya cambiado
-  DB --> S : changes = 0
-  S --> CLI : false
-  CLI --> O : Conflicto (salida 2)
-else Fallo de ejecución o bloqueo
-  S --> CLI : Excepción
-  CLI --> O : Motivo del error (salida 1)
+UI -> API : GET /admin/data?page=1
+API --> UI : Tarifas con revisión
+O -> UI : Cambiar el precio desde el sexto usuario a 8,50 €
+UI -> API : POST /auth/confirm · contraseña y digest
+opt Cuenta con administración maestra
+  API --> UI : Reto WebAuthn
+  UI -> API : POST /auth/passkey/confirm · firma
+end
+API --> UI : Aprobación de un solo uso
+UI -> API : PUT /admin/tariffs/{id} con If-Match y aprobación
+API -> DB : Abrir transacción y comprobar sesión y revisión
+alt Revisión vigente
+  API -> DB : Actualizar la tarifa, registrar el cambio y confirmar
+  API --> UI : 200 · ok
+  UI --> O : Cambios guardados
+else La tarifa cambió
+  API -> DB : Revertir la edición
+  API --> UI : 409 · revision
+  UI --> O : Recargar antes de decidir otra edición
 end
 @enduml
 
@@ -30,38 +32,34 @@ end
 !include estilo.iuml
 title CU-07 · Aplicar una revisión sin perder otra edición
 start
-:Leer la tarifa, el umbral y el precio vigente;
-:Elegir el nuevo precio del tramo;
-:Ejecutar el comando con la clave completa,\nel valor leído y el nuevo;
-if (¿Se pudo ejecutar la actualización?) then (sí)
-  if (¿Se modificó una fila?) then (sí)
-    :Abrir la ficha y calcular con el nuevo precio;
-    :Contrastar la nueva vista previa\ncon el desglose histórico;
-  else (no)
-    :Consultar de nuevo el tramo y decidir\nsi todavía procede la revisión;
-  endif
+:Abrir la tarifa en Control;
+:Cambiar el precio de un tramo;
+:Confirmar con los factores del rol;
+if (¿Coincide la revisión recibida?) then (sí)
+  :Guardar tramos y evento de auditoría;
+  :Reabrir la ficha comercial;
+  :Comparar el precio nuevo con el presupuesto histórico;
 else (no)
-  :Revisar el error o esperar a que se libere la base;
+  :Mostrar el conflicto y volver a consultar el registro;
 endif
 stop
 @enduml
 
 @startuml estados-tarifa
 !include estilo.iuml
-title CU-07 · Resultado de una ejecución del editor
+title CU-07 · Edición de una tarifa desde Control
 hide empty description
-state "Edición solicitada" as Inicio
-state "Actualización condicional" as Editar
-state "Cambio confirmado" as OK
-state "Conflicto" as Conf
-state "Fallo de ejecución" as Error
-[*] --> Inicio
-Inicio --> Editar : argumentos y base disponibles
-Inicio --> Error : argumentos insuficientes o fallo de apertura
-Editar --> OK : una fila modificada
-Editar --> Conf : cero filas modificadas
-Editar --> Error : clave inválida, bloqueo u otro fallo
-OK --> [*] : salida 0
-Conf --> [*] : salida 2
-Error --> [*] : salida 1
+state "Formulario abierto" as F
+state "Esperando confirmación" as C
+state "Guardando" as G
+state "Revisión obsoleta" as R
+state "Cambio guardado" as OK
+[*] --> F : abrir con revisión
+F --> C : guardar cambios
+C --> F : cancelar o corregir credencial
+C --> G : aprobación recibida
+G --> OK : 200
+G --> R : 409 en revision
+R --> F : volver al listado y abrir de nuevo
+OK --> [*]
 @enduml

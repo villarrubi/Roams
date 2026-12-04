@@ -21,13 +21,21 @@ const company = {
   plan: 'Esencial',
 };
 
-async function server(t, filename = ':memory:', password = randomBytes(24).toString('hex')) {
+async function server(
+  t,
+  filename = ':memory:',
+  password = randomBytes(24).toString('hex'),
+  verifyCensus,
+) {
   const store = openStore(filename);
   const logs = [];
   const api = createApi(
     store,
     (line) => logs.push(line),
     password ? await makeVerifier(password) : null,
+    null,
+    null,
+    verifyCensus,
   );
   api.listen(0, '127.0.0.1');
   await once(api, 'listening');
@@ -60,6 +68,34 @@ async function server(t, filename = ':memory:', password = randomBytes(24).toStr
   }
   return { send, login, row, store, logs, base };
 }
+
+test('Control verifica el NIF censal antes de crear o editar una empresa', async (t) => {
+  const queries = [];
+  const { send, login, row } = await server(t, ':memory:', undefined, async (id, name) => {
+    queries.push([id, name]);
+    return id === 'KA234567L' ? id : undefined;
+  });
+  await login();
+  const body = {
+    ...company,
+    country: 'ES',
+    taxId: 'KA234567L',
+    taxHolderName: 'Censal Prueba Ana',
+  };
+  assert.equal((await send('/admin/customers', 'POST', body)).status, 201);
+  const before = await row('customers', 1);
+  assert.equal(Object.hasOwn(before, 'taxHolderName'), false);
+  assert.equal(
+    (await send('/admin/customers/1', 'PUT', { ...body, taxId: 'MA234567L' }, before.revision))
+      .status,
+    503,
+  );
+  assert.deepEqual(await row('customers', 1), before);
+  assert.deepEqual(queries, [
+    ['KA234567L', body.taxHolderName],
+    ['MA234567L', body.taxHolderName],
+  ]);
+});
 
 test('una sesión administrativa caduca a los treinta minutos', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: 1 });

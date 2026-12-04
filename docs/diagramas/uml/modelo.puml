@@ -196,7 +196,8 @@ interface "API REST\nJSON" as REST
 component "Rutas y validación\nbackend/api.js y validation.js" as API
 component "Dominio compartido\nshared/billing.js y tax-id.js" as Dominio #FFF5E1
 component "Persistencia y catálogo\nbackend/store.js y catalog.js" as Store
-component "Edición de parámetros\nbackend/edit-parameter.js" as CLI
+component "Panel Control\nfrontend/admin/" as Control
+component "Sesiones y auditoría\nbackend/staff-auth.js y audit.js" as Staff
 interface "Cotizaciones\ncon base EUR" as Rates
 component "ExchangeRate-API" as FX <<externo>>
 Web ..> REST : consume
@@ -204,7 +205,8 @@ API - REST
 Web ..> Dominio : previsión y conversión
 API ..> Dominio : cálculo y control fiscal
 API ..> Store : consulta y transacción
-CLI ..> Store : edición condicional
+Control ..> REST : edición por revisión
+API ..> Staff : autoriza y registra
 Web ..> Rates : consulta
 FX - Rates
 @enduml
@@ -220,13 +222,15 @@ node "Equipo del comercial" as Equipo <<device>> {
   node "Node.js · puerto 3001" as NodeAPI <<executionEnvironment>> {
     artifact "API, dominio y persistencia" as App
   }
-  node "Node.js · proceso de edición" as Ed <<executionEnvironment>>
+  artifact "Configuración protegida\ndel servicio" as Config <<archivo>>
   artifact "data/saas-o-matic.sqlite" as DB <<archivo>>
 }
 node "Servicio de cotizaciones" as Proveedor <<externo>>
 Browser -- Vite : HTTP · módulos y /api/
 Vite -- NodeAPI : HTTP · proxy sin el prefijo /api
 NodeAPI -- DB : node:sqlite
-Ed -- DB : node:sqlite
+NodeAPI -- Config : origen y clave de auditoría
+node "Servidor de correo" as Correo <<externo>>
+NodeAPI -- Correo : SMTP con TLS · si está configurado
 Browser -- Proveedor : HTTPS · base EUR
 @enduml

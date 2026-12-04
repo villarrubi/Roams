@@ -1,6 +1,6 @@
 # Convenciones de desarrollo de SaaS-O-Matic
 
-Estas convenciones se aplican al código de la aplicación y a sus pruebas. Consulta las reglas de negocio y los criterios de aceptación en la [especificación](ai-workspace/SPECS.md). Documenta las decisiones de arquitectura y sus motivos en el [registro de ingeniería](ai-workspace/proceso-de-ingenieria.md).
+Estas convenciones están dirigidas al equipo que mantiene el código de la aplicación y sus pruebas. Los procedimientos para los usuarios y el operador están en la [documentación del servicio](docs/README.md). Consulta las reglas de negocio y los criterios de aceptación en la [especificación](ai-workspace/SPECS.md). Documenta las decisiones de arquitectura y sus motivos en el [registro de ingeniería](ai-workspace/proceso-de-ingenieria.md).
 
 ## Estilo de código
 
@@ -24,4 +24,6 @@ Estas convenciones se aplican al código de la aplicación y a sus pruebas. Cons
 
 Con Node.js 24.15 o posterior de la rama 24, ejecuta `npm ci`. Prettier aplica el formato con `npm run format` y lo verifica con `npm run format:check`. El complemento SQL usa el dialecto SQLite de `.prettierrc.json`. Biome comprueba el código web y JavaScript con `npm run lint` según `biome.json`. Para comprobar los archivos SQL, `npm run lint:sql` los ejecuta con el motor SQLite y comprueba la migración y las restricciones sobre bases desechables. Estos casos también se ejecutan en `npm test` y en CI.
 
-Ejecuta `npm test` para el dominio y la integración HTTP con SQLite. Para la comprobación completa, instala Chromium con `npx playwright install chromium` y ejecuta `npm run check`. El mismo comando comprueba formato, lint, pruebas, compilación web y recorrido de navegador en integración continua.
+Ejecuta `npm test` para las pruebas de Node, incluidas las de dominio, HTTP con SQLite, concurrencia, cuentas, comandos y recuperación de copias. Para la comprobación completa, instala Chromium con `npx playwright install chromium` y ejecuta `npm run check`. El mismo comando comprueba formato, lint, pruebas, compilación web y recorrido de navegador en integración continua.
+
+Para comprobar el cliente censal de la AEAT de forma aislada, ejecuta `node --test tests/aeat-census.test.js`. SonarQube se ejecutó por separado para medir la cobertura conjunta de Node y Chromium. [Método de medición](ai-workspace/proceso-de-ingenieria.md#4-de-diciembre-de-2026--medición-de-cobertura-con-sonarqube) · [Resultados de la entrega](docs/operacion-y-pruebas.md#resultado-de-sonarqube)

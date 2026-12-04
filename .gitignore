@@ -13,6 +13,8 @@ data/
 *.cred.staff
 *.age
 *.agekey
+*.pfx
+*.p12
 .env
 .env.*
 !.env.example

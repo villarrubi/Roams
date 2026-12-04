@@ -6,14 +6,14 @@ boundary "Ficha del cliente" as UI
 control "API HTTP" as API
 database "store / SQLite" as DB
 participant "renderHistory" as H
-UI -> API : GET /customers/{id}
-API -> DB : read · BEGIN
+UI -> API : GET /customers/{id}?page=1
+API -> DB : Lectura auditada · BEGIN IMMEDIATE
 API -> DB : getCustomer y pricingTiers
 DB --> API : Tipo y tramos vigentes
-API -> DB : history(id) · unir consumo, base e impuesto
+API -> DB : historyPage(id, page) · consultar consumo e importes
 DB --> API : Simulaciones por fecha e id descendentes
-API -> DB : Terminar la lectura con COMMIT
-API --> UI : 200 · ficha y simulaciones
+API -> DB : Registrar la consulta y confirmar
+API --> UI : 200 · ficha, simulations e historyPage
 UI -> H : Dibujar en la moneda seleccionada
 alt Hay simulaciones
   H --> UI : Fecha, consumo y desglose de cada oferta

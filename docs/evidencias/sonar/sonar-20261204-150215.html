@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Cobertura de pruebas · SaaS-O-Matic</title
+  ><style>
+    body {
+      margin: 3rem auto;
+      padding: 0 1.2rem;
+      max-width: 49rem;
+      font: 16px/1.55 system-ui;
+      color: #17252e;
+    }
+    h1 {
+      line-height: 1.15;
+    }
+    h2 {
+      margin: 2rem 0 0.45rem;
+      font-size: 1.22rem;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-bottom: 1.6rem;
+    }
+    th,
+    td {
+      text-align: left;
+      padding: 0.6rem;
+      border-bottom: 1px solid #d5dee0;
+    }
+    thead {
+      background: #edf4f2;
+    }
+    th[scope='row'] {
+      font-weight: 500;
+    }
+    strong {
+      color: #145645;
+    }
+  </style>
+  <main>
+    <h1>Cobertura de pruebas de SaaS-O-Matic</h1>
+    <p>4 de diciembre de 2026 · Puerta de calidad Sonar way <strong>aprobada</strong>.</p>
+    <h2>Comparación de las dos mediciones</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Indicador</th>
+          <th>Anterior</th>
+          <th>Actual</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Cobertura de los cambios</th>
+          <td>84,6 %</td>
+          <td>95,7 %</td>
+        </tr>
+        <tr>
+          <th scope="row">Líneas cubiertas en los cambios</th>
+          <td>80,2 %</td>
+          <td>96,4 %</td>
+        </tr>
+        <tr>
+          <th scope="row">Condiciones cubiertas en los cambios</th>
+          <td>89,7 %</td>
+          <td>94,8 %</td>
+        </tr>
+        <tr>
+          <th scope="row">Cobertura del proyecto</th>
+          <td>84,8 %</td>
+          <td>85,2 %</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      Ambos análisis toman como referencia la revisión <code>e690272</code> y usan las mismas
+      carpetas de aplicación y los mismos perfiles de SonarQube. La cobertura de los cambios combina
+      las líneas y las condiciones ejecutadas. Sonar identifica 111 líneas de los cambios para
+      cubrir.
+    </p>
+    <h2>Puerta de calidad</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Condición</th>
+          <th>Resultado</th>
+          <th>Umbral</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Cobertura de los cambios</th>
+          <td>95,7 %</td>
+          <td>≥ 80 %</td>
+        </tr>
+        <tr>
+          <th scope="row">Duplicación nueva</th>
+          <td>0,0 %</td>
+          <td>≤ 3 %</td>
+        </tr>
+        <tr>
+          <th scope="row">Incidencias nuevas</th>
+          <td>0</td>
+          <td>≤ 0</td>
+        </tr>
+      </tbody>
+    </table>
+    <h2>Pruebas de la consulta censal</h2>
+    <p>
+      Una prueba de integración genera certificados temporales y establece una conexión HTTPS con
+      autenticación mutua contra un servidor local. Comprueba los destinos de representante y sello,
+      la petición SOAP y el rechazo de un certificado de servidor con un nombre incorrecto. También
+      verifica la gestión de respuestas HTTP fallidas, cortes de conexión, texto UTF-8 inválido y el
+      límite de 64 KiB. La aceptación en el servicio oficial requiere el certificado de la
+      organización.
+    </p>
+    <h2>Verificación</h2>
+    <p>
+      Pasaron las 87 pruebas de Node.js y los 34 recorridos de Chromium, además de las
+      comprobaciones de formato, lint y compilación. Se repitieron las pruebas en una copia
+      instrumentada para importar su cobertura conjunta en SonarQube Community Build 26.12.0.136340
+      mediante SonarScanner CLI 8.5.0.16571.
+    </p>
+    <p><a href="sonar-20261204-144928.html">Consultar el informe de la medición anterior</a></p>
+  </main>
+</html>

@@ -4,6 +4,7 @@ import { FieldError } from '../shared/errors.js';
 import { readCatalog, readCatalogRecord } from './catalog.js';
 import { preparePage } from './database.js';
 import { HttpError } from './http.js';
+import { readVerifiedCustomer } from './validation.js';
 
 const resources = {
   customers: { key: 'id', columns: ['companyName', 'taxId', 'email', 'countryCode', 'planId'] },
@@ -83,6 +84,7 @@ export function changeAdminData(
   method,
   body,
   previousRevision,
+  identifiedTaxId,
 ) {
   // Los identificadores SQL proceden exclusivamente de esta lista cerrada; todos los valores se enlazan.
   if (!Object.hasOwn(resources, resource))
@@ -112,7 +114,10 @@ export function changeAdminData(
       db.prepare(`DELETE FROM ${resource} WHERE ${config.key}=?`).run(key);
       return key;
     }
-    const values = readAdminValuesWithLookup(resource, body, lookup);
+    const values =
+      resource === 'customers'
+        ? readVerifiedCustomer(body, lookup, identifiedTaxId)
+        : readAdminValuesWithLookup(resource, body, lookup);
     if (resource === 'customers' && method === 'POST') {
       return addCustomer(values).id;
     }

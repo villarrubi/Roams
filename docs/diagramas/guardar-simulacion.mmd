@@ -42,7 +42,7 @@ sequenceDiagram
         rect rgb(239, 248, 243)
             API->>S: addSimulation
             S->>DB: Insertar consumo, base e impuesto
-            S->>DB: Recuperar la fila y confirmar con COMMIT
+            S->>DB: Recuperar la fila, registrar el evento y confirmar
             S-->>API: Simulación guardada
             API-->>UI: 201 · totalCents = 16800
             UI->>UI: Añadir el presupuesto al historial
@@ -53,7 +53,7 @@ sequenceDiagram
             S->>DB: ROLLBACK
             S-->>API: Propagar el error a la ruta
             API-->>UI: 409 · pricing
-            UI->>API: GET /customers/{id}
+            UI->>API: GET /customers/{id}?page=1
             API-->>UI: Tramos, tipo e historial vigentes
             UI->>UI: Recalcular y pedir confirmación
         end

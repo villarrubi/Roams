@@ -8,19 +8,22 @@ control "API HTTP" as API
 database "store / SQLite" as DB
 C -> UI : Escribir «Boreal»
 UI -> UI : Cancelar consulta anterior\ny esperar 180 ms sin cambios
-UI -> API : GET /customers?q=Boreal
-API -> DB : search · nombre parcial o identificador exacto
-DB --> API : Lista de empresas
-API --> UI : 200 · lista
+UI -> API : GET /customers?q=Boreal&page=1
+API -> DB : searchPage · nombre parcial o identificador exacto
+DB --> API : Página de empresas y total
+API --> UI : 200 · items, page, pageSize y total
 alt Hay resultados
   UI --> C : Mostrar las empresas encontradas
   C -> UI : Elegir una empresa por su id
-  UI -> API : GET /catalog al navegar
-  API --> UI : Catálogo
-  UI -> API : GET /customers/{id}
-  API -> DB : read · cliente, tramos e historial
-  DB --> API : Ficha
-  API --> UI : 200 · detalle del cliente
+  par Catálogo
+    UI -> API : GET /catalog
+    API --> UI : Catálogo
+  else Ficha
+    UI -> API : GET /customers/{id}?page=1
+    API -> DB : Consultar cliente, tramos e historial y registrar el acceso
+    DB --> API : Ficha y página de simulaciones
+    API --> UI : 200 · detalle del cliente
+  end
   UI --> C : Mostrar la empresa seleccionada
 else Lista vacía
   UI --> C : Sin coincidencias para «Boreal»

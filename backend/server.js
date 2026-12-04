@@ -6,8 +6,9 @@ import { createApi } from './api.js';
 import { openStore } from './store.js';
 import { loadStaffConfig, setupAccounts } from './staff-config.js';
 import { createResetMailer } from './reset-mailer.js';
+import { createCensusVerifier } from './aeat-census.js';
 
-export function startServer(database, verifier) {
+export function startServer(database, verifier, { useCensus = true } = {}) {
   const port = Number(process.env.PORT ?? 3001);
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new OperatorError('PORT debe ser un puerto entre 0 y 65535.');
@@ -26,7 +27,8 @@ export function startServer(database, verifier) {
       throw new OperatorError('Las cuentas personales requieren una base persistente.');
     const mailer = config && createResetMailer(process.env);
     if (config && !mailer) console.info('Recuperación por correo pendiente de configuración SMTP.');
-    const server = createApi(store, console.info, verifier, config, mailer);
+    const census = config && useCensus ? createCensusVerifier(process.env) : null;
+    const server = createApi(store, console.info, verifier, config, mailer, census);
     const shutdown = () => server.close();
     function stopOnError(error) {
       reportCommandFailure('La API se ha detenido por un fallo del servidor HTTP.', error);

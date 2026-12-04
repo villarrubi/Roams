@@ -1,5 +1,5 @@
 import { FieldError } from './errors.js';
-import { validateTaxId } from './tax-id.js';
+import { spanishCensusTaxId, validateTaxId } from './tax-id.js';
 
 export const customerLimits = { companyName: 160, taxId: 64, email: 254, country: 2, plan: 160 };
 export const searchLimit = 160;
@@ -41,11 +41,27 @@ export function readCustomer(body, lookup) {
   if (!Number.isFinite(entry?.taxRate) || entry.taxRate < 0) {
     throw new FieldError('country', 'Selecciona un país con impuesto configurado.');
   }
-  const taxId = validateTaxId(text('taxId'), entry.taxIdScheme);
+  const inputTaxId = text('taxId');
+  const censusId = country === 'ES' && spanishCensusTaxId(inputTaxId);
+  const taxId = censusId || validateTaxId(inputTaxId, entry.taxIdScheme);
   const email = readEmail(body.email);
   const plan = lookup.plan(text('plan'));
   if (!plan) throw new FieldError('plan', 'Selecciona uno de los planes disponibles.');
-  return { companyName, country, taxId, email, plan: plan.name, planId: plan.id };
+  const values = { companyName, country, taxId, email, plan: plan.name, planId: plan.id };
+  if (censusId) {
+    if (typeof body.taxHolderName !== 'string' || !body.taxHolderName.trim())
+      throw new FieldError(
+        'taxHolderName',
+        'Introduce los apellidos y el nombre del titular para la consulta censal.',
+      );
+    values.taxHolderName = cleanText(body.taxHolderName, 'taxHolderName', 160);
+    if (/[\uFFFE\uFFFF]/u.test(values.taxHolderName))
+      throw new FieldError(
+        'taxHolderName',
+        'El nombre contiene un carácter incompatible con la consulta censal.',
+      );
+  }
+  return values;
 }
 
 export function readEmail(value) {

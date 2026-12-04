@@ -1,6 +1,8 @@
-# SaaS-O-Matic · Ruta de trabajo
+# Plan de entrega y seguimiento de SaaS-O-Matic
 
-Las cuatro fases describen la entrega inicial. La evolución posterior a catálogos en SQLite y al modelo en tercera forma normal se recoge en el [registro de ingeniería](ai-workspace/proceso-de-ingenieria.md) y en la [guía de parametría](docs/parametria.md). Los casos de aceptación y los contratos propuestos están en la [especificación](ai-workspace/SPECS.md).
+Este plan conserva los hitos de la entrega inicial y los criterios usados para cerrarlos. Las instrucciones para utilizar el servicio están en el [manual del cliente](docs/README.md). El código entregado incorpora además el catálogo en SQLite, la paginación, las cuentas personales, la auditoría, la llave de administración y la recuperación portátil. [Especificación vigente](ai-workspace/SPECS.md) · [Registro de ingeniería](ai-workspace/proceso-de-ingenieria.md)
+
+**Aceptación pendiente en la instalación del cliente.** Queda por comprobar el envío de recuperación a un buzón real y el canje del enlace en el dominio HTTPS de destino. El ensayo local y la restauración en otra máquina tienen resultados documentados. [Recorrido de aceptación](docs/operacion-y-pruebas.md#aceptación-en-la-instalación-del-cliente) · [Ensayo de entrega](docs/auditoria-seguridad.md#ensayo-de-entrega-y-recuperación)
 
 ## 1. Cerrar las reglas y el diseño
 
@@ -13,7 +15,9 @@ Las cuatro fases describen la entrega inicial. La evolución posterior a catálo
 ## 2. Implementar el dominio, SQLite y la API
 
 - [x] Implementar y probar el cálculo mensual de forma aislada. Para 0, 1, 10, 11, 15, 50 y 51 usuarios, comprobar bases de 0, 10, 100, 108, 140, 420 y 425 € respectivamente. Aplicar el impuesto del país sobre la base completa.
-- [x] Implementar la normalización y validación fiscal por país. En España, comprobar el carácter de control mediante el algoritmo correspondiente al DNI o al tipo de NIF, incluido el de entidad.
+- [x] Implementar la normalización y comprobar los controles de DNI, NIE, NIF de entidad, NIF personales K/L/M con siete cifras y SIREN.
+- [x] Integrar la identificación censal de los NIF españoles K/L/M con letras intermedias y comprobar los resultados positivos, negativos e inconcluyentes con datos de prueba. [Cobertura fiscal](ai-workspace/SPECS.md#cobertura-de-los-nif-personales-k-l-y-m)
+- [ ] Verificar un alta autorizada en destino con el certificado de la organización y el servicio real de la AEAT. [Aceptación de la consulta censal](docs/operacion-y-pruebas.md#verificación-censal-de-nif-españoles)
 - [x] Crear `customers` y `simulations` desde una SQLite vacía, con clave foránea obligatoria. Guardar juntos cliente asociado, fecha, consumo, tipo impositivo e importes en céntimos de euro.
 - [x] Implementar `POST /customers` con los cinco campos de alta y `POST /simulations` con cálculo en el servidor. Validar que el cliente existe, que usuarios y llamadas son enteros y que los tres consumos son no negativos.
 - [x] Implementar `GET /customers?q=…` para la búsqueda parcial por nombre o exacta por identificador normalizado y `GET /customers/{id}` para la ficha, el tipo impositivo vigente y el historial en orden de fecha descendente.

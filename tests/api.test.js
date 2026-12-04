@@ -12,6 +12,7 @@ import { test } from 'node:test';
 import { createApi } from '../backend/api.js';
 import { makeStaffVerifier } from '../backend/admin-password.js';
 import { openStore } from '../backend/store.js';
+import { FieldError } from '../shared/errors.js';
 
 const company = {
   companyName: 'Órbita Industrial',
@@ -27,7 +28,7 @@ const initialPricingTiers = [
   { fromUser: 51, unitCents: 500 },
 ];
 
-async function startApi(t, filename = ':memory:', config) {
+async function startApi(t, filename = ':memory:', config, verifyCensus) {
   const store = openStore(filename);
   const logs = [];
   if (config)
@@ -35,7 +36,14 @@ async function startApi(t, filename = ':memory:', config) {
       store.audit.initialize(config.key);
       store.staff.initialize();
     });
-  const server = createApi(store, (line) => logs.push(JSON.parse(line)), null, config);
+  const server = createApi(
+    store,
+    (line) => logs.push(JSON.parse(line)),
+    null,
+    config,
+    null,
+    verifyCensus,
+  );
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   async function close() {
@@ -428,6 +436,36 @@ test('el alta y el buscador comparten el identificador fiscal normalizado', asyn
     simulations: [],
   });
   assertError(await request('/customers/999'), 404, 'customerId');
+});
+
+test('el alta verifica solo las series alfanuméricas españolas con el nombre del titular antes de escribir', async (t) => {
+  const queries = [];
+  const { request, logs } = await startApi(t, ':memory:', null, async (id, name) => {
+    queries.push([id, name]);
+    if (id === 'KA234567L') return id;
+    if (id === 'MA234567L') return 'KA234567L';
+    throw new FieldError('taxHolderName', 'La AEAT no identifica al titular con esos datos.');
+  });
+  const accepted = await request('/customers', { ...company, taxId: 'ES k-1234567-l' });
+  assert.equal(accepted.status, 201);
+  const body = { ...company, taxId: 'ES K-A234567-L', taxHolderName: 'Prueba Censal Alba' };
+  assertError(await request('/customers', { ...body, taxId: 'K1234567A' }), 422, 'taxId');
+  assertError(await request('/customers', { ...body, taxHolderName: ' ' }), 422, 'taxHolderName');
+  assertError(await request('/customers', { ...body, country: 'FR' }), 422, 'taxId');
+  assert.deepEqual(queries, []);
+  const identified = await request('/customers', body);
+  assert.equal(identified.status, 201);
+  assert.equal(identified.data.taxId, 'KA234567L');
+  assert.equal(Object.hasOwn(identified.data, 'taxHolderName'), false);
+  assert.deepEqual(queries, [['KA234567L', body.taxHolderName]]);
+  assertError(await request('/customers', { ...body, taxId: 'KA234567A' }), 422, 'taxHolderName');
+  assertError(await request('/customers', { ...body, taxId: 'MA234567L' }), 503, 'census');
+  assert.deepEqual((await request('/customers')).data, [accepted.data, identified.data]);
+  assert.equal(JSON.stringify(logs).includes('KA234567L'), false);
+  assert.equal(JSON.stringify(logs).includes(body.taxHolderName), false);
+  const offline = await startApi(t);
+  assertError(await offline.request('/customers', body), 503, 'census');
+  assert.deepEqual((await offline.request('/customers')).data, []);
 });
 
 test('el directorio combina identificador y nombre parcial sin duplicar fichas y conserva los empates por id', async (t) => {

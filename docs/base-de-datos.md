@@ -1,6 +1,8 @@
-# Base de datos SQLite
+# Referencia técnica de SQLite
 
-La API abre `data/saas-o-matic.sqlite` al arrancar desde la raíz del proyecto. `DB_PATH` permite elegir otro archivo. El catálogo incluye países, esquemas fiscales, planes, tarifas, tramos, monedas y cambios manuales. Otras tres tablas guardan empresas y presupuestos. Una tabla auxiliar conserva el mayor identificador de empresa eliminado. [Esquema inicial](../backend/sql/schema.sql) · [Ampliación de la versión 2](../backend/sql/manual-rates.sql)
+El responsable de datos puede utilizar esta referencia para revisar una migración o cotejar un presupuesto guardado. Para el trabajo diario con precios y planes, utiliza [Gestión del catálogo](parametria.md).
+
+La API abre `data/saas-o-matic.sqlite` al arrancar desde la raíz del proyecto. `DB_PATH` permite elegir otro archivo. El catálogo incluye países, esquemas fiscales, planes, tarifas, tramos, monedas y cambios manuales. Otras tres tablas guardan empresas y presupuestos. `deleted_customer_high_water` conserva el mayor identificador de empresa eliminado. El esquema 12 incluye además las tablas de acceso y auditoría descritas más abajo. [Esquema inicial](../backend/sql/schema.sql) · [Ampliación de la versión 2](../backend/sql/manual-rates.sql)
 
 ## Diagrama entidad-relación
 
@@ -29,14 +31,15 @@ El `0..2` junto a `simulation_amounts` refleja lo que permite SQLite. Cada simul
 
 ## Catálogos y claves
 
-| Tabla            | Clave primaria       | Datos que dependen de la clave                                                                                                                                                                                      |
-| ---------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `currencies`     | `code`               | Código de moneda de tres letras en mayúsculas. `name` es su nombre y `minorUnits` el número de decimales (de 0 a 4) para redondear y mostrar sus importes. La moneda de facturación EUR conserva sus dos decimales. |
-| `tax_id_schemes` | `code`               | `hint` orienta al comercial al introducir un identificador. El código selecciona el algoritmo de validación.                                                                                                        |
-| `countries`      | `code`               | Código de país de dos letras en mayúsculas. `name`, `currencyCode` → `currencies`, `taxRate` (fracción vigente) y `taxIdScheme` → `tax_id_schemes`. Varios países pueden compartir moneda o validador.              |
-| `tariffs`        | `id`                 | `name` es único. `firstUnitCents` fija el precio mensual por usuario desde el primero, en céntimos de euro.                                                                                                         |
-| `tariff_tiers`   | `tariffId, fromUser` | `tariffId` referencia la tarifa. `fromUser` es el primer usuario de un tramo adicional, como mínimo el segundo. `unitCents` fija el precio mensual por usuario desde ese umbral.                                    |
-| `plans`          | `id`                 | `name` es único y `tariffId` referencia la tarifa. Varios planes pueden utilizar la misma tarifa.                                                                                                                   |
+| Tabla            | Clave primaria                | Datos que dependen de la clave                                                                                                                                                                                      |
+| ---------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `currencies`     | `code`                        | Código de moneda de tres letras en mayúsculas. `name` es su nombre y `minorUnits` el número de decimales (de 0 a 4) para redondear y mostrar sus importes. La moneda de facturación EUR conserva sus dos decimales. |
+| `currency_rates` | `currencyCode` → `currencies` | Cambio manual positivo en `unitsPerEuro`. EUR es la base. Al retirar la fila de una divisa extranjera, el panel vuelve al cambio automático.                                                                        |
+| `tax_id_schemes` | `code`                        | `hint` orienta al comercial al introducir un identificador. El código selecciona el algoritmo de validación.                                                                                                        |
+| `countries`      | `code`                        | Código de país de dos letras en mayúsculas. `name`, `currencyCode` → `currencies`, `taxRate` (fracción vigente) y `taxIdScheme` → `tax_id_schemes`. Varios países pueden compartir moneda o validador.              |
+| `tariffs`        | `id`                          | `name` es único. `firstUnitCents` fija el precio mensual por usuario desde el primero, en céntimos de euro.                                                                                                         |
+| `tariff_tiers`   | `tariffId, fromUser`          | `tariffId` referencia la tarifa. `fromUser` es el primer usuario de un tramo adicional, como mínimo el segundo. `unitCents` fija el precio mensual por usuario desde ese umbral.                                    |
+| `plans`          | `id`                          | `name` es único y `tariffId` referencia la tarifa. Varios planes pueden utilizar la misma tarifa.                                                                                                                   |
 
 El precio de cada franja se aplica hasta el usuario anterior al siguiente umbral. La última franja cubre los usuarios restantes. Una tarifa con solo el precio inicial ya permite calcular cualquier consumo.
 
@@ -49,6 +52,18 @@ El precio de cada franja se aplica hasta el usuario anterior al siguiente umbral
 | `simulation_amounts` | `simulationId, kind` | `simulationId` referencia la simulación. `amountCents` es el importe histórico entero y no negativo en céntimos de euro del concepto `base` o `tax`. La API escribe ambos en la transacción de guardado. |
 
 La API devuelve `baseCents` y `taxCents` a partir de esos dos importes. `totalCents` es su suma. El historial conserva los importes acordados aunque después cambien la tarifa del plan o el tipo del país. La fecha y el identificador de simulación desempatan el orden del historial, del más reciente al más antiguo.
+
+## Cuentas, recuperación y auditoría
+
+| Tablas                                             | Datos y relaciones                                                                                                                                                           |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staff_accounts`, `staff_addresses`, `staff_roles` | La cuenta se identifica por `login`. Tiene un correo único, uno o varios roles, un verificador de contraseña y una generación que permite invalidar sesiones tras un cambio. |
+| `admin_passkeys`                                   | Una fila por cuenta maestra invitada o vinculada. Conserva la huella y caducidad de la invitación o el identificador, la clave pública y el contador de la llave.            |
+| `login_attempts`, `staff_login_failures`           | Las reservas por cuenta y origen limitan las comprobaciones de contraseña. El historial reciente de fallos por `login` permite exigir el cambio obligatorio.                 |
+| `password_reset_requests`, `password_reset_tokens` | Las solicitudes se limitan mediante huellas de cuenta y origen. Cada token se comprueba por su huella, la cuenta, la generación y la caducidad.                              |
+| `audit_entries`, `audit_state`                     | Cada evento conserva su secuencia, contenido y HMAC. La cabecera indica la última secuencia y su firma.                                                                      |
+
+Las sesiones y las confirmaciones de operación viven en memoria del proceso. Para restaurar la instalación hacen falta tanto SQLite como el origen y la clave de auditoría protegidos en el perfil del servicio. El comando de copia reúne esos datos en un archivo cifrado. [Copia y restauración](operacion-y-pruebas.md#copia-y-restauración-en-otro-equipo)
 
 ## Por qué cumple la tercera forma normal
 
@@ -64,11 +79,11 @@ Sobre un archivo vacío, el arranque crea el esquema e inserta el catálogo inic
 
 ## Aislamiento y concurrencia
 
-La API activa el diario WAL en las bases en disco y mantiene desactivadas las lecturas sin confirmar. El catálogo y la ficha se leen dentro de una transacción. Desde su primera consulta, cada petición ve la misma instantánea hasta terminar, aunque otra conexión confirme cambios de precios o añada filas. La siguiente petición ya puede verlos. El archivo y sus auxiliares `-wal` y `-shm` deben estar en un sistema de archivos local al que accedan los procesos del mismo equipo. Para copiar una base en uso, utiliza la copia de seguridad de SQLite. [Aislamiento en SQLite](https://www.sqlite.org/isolation.html) · [Funcionamiento de WAL](https://www.sqlite.org/wal.html)
+La API activa el diario WAL en las bases en disco y mantiene desactivadas las lecturas sin confirmar. El catálogo y la ficha se leen dentro de una transacción. Desde su primera consulta, cada petición ve la misma instantánea hasta terminar, aunque otra conexión confirme cambios de precios o añada filas. La siguiente petición ya puede verlos. El archivo y sus auxiliares `-wal` y `-shm` deben estar en un sistema de archivos local al que accedan los procesos del mismo equipo. Para una instalación con cuentas, `npm run copia -- crear` usa la API de copia de SQLite e incluye la configuración protegida. [Aislamiento en SQLite](https://www.sqlite.org/isolation.html) · [Funcionamiento de WAL](https://www.sqlite.org/wal.html)
 
 Las altas y los presupuestos reservan el turno de escritura con `BEGIN IMMEDIATE` antes de leer los datos que necesitan. El consumo, la base y el impuesto se confirman juntos. Si falla un paso, se revierte la operación. Si otro escritor retiene el turno, la API espera hasta cinco segundos y, si sigue ocupado, responde `503`. [Errores y reintentos de la API](api.md#errores)
 
-Cuando un operador lee un parámetro y decide su nuevo valor más tarde, el comando de edición compara el valor leído y escribe el nuevo en una única sentencia. Una edición concurrente del mismo campo con otro valor da lugar a un conflicto que el operador puede revisar. [Editar la parametría](parametria.md#editar-un-valor-con-control-de-concurrencia) · [Pruebas con conexiones independientes](../tests/concurrency.test.js)
+En Control, la API coteja `If-Match` con la revisión de la fila antes de cambiarla. En una base de pruebas sin cuentas personales, el comando de edición compara el valor leído y escribe el nuevo en una única sentencia. Una edición concurrente del mismo campo con otro valor da lugar a un conflicto que el operador puede revisar. [Editar un valor en la base de pruebas](#editar-un-valor-con-control-de-concurrencia) · [Pruebas con conexiones independientes](../tests/concurrency.test.js)
 
 ## Consultar el historial de un cliente
 
@@ -87,3 +102,90 @@ ORDER BY s.createdAt DESC, s.id DESC;
 ```
 
 Con los datos iniciales, el ejemplo de Taller Boreal devuelve 15 usuarios, 2,5 GB, 250 llamadas, un tipo de 0,2 y los importes `14000`, `2800` y `16800`. [Caso de uso del guardado](casos-de-uso.md#guardar-el-escenario-elegido)
+
+## Ejercicios SQL en una base de pruebas
+
+Los ejemplos usan un archivo nuevo sin cuentas personales. Desde la raíz de la entrega, selecciona una ruta de pruebas disponible e inicializa el esquema y el catálogo. Usa esa misma terminal para los comandos posteriores. Las escrituras SQL directas quedan fuera del registro de operaciones del panel.
+
+```powershell
+$env:DB_PATH = 'data/ejercicio-parametria.sqlite'
+node --input-type=module -e "import { openStore } from './backend/store.js'; openStore(process.env.DB_PATH).close()"
+```
+
+En tu cliente SQLite, abre ese archivo y activa las claves foráneas en cada conexión antes de iniciar una transacción.
+
+```sql
+PRAGMA foreign_keys = ON;
+PRAGMA read_uncommitted = OFF;
+PRAGMA busy_timeout = 5000;
+PRAGMA foreign_keys;
+PRAGMA user_version;
+```
+
+Comprueba que `foreign_keys` devuelve `1` y `user_version`, `12`. Ejecuta las altas siguientes una sola vez. Si una sentencia falla en una transacción, ejecuta `ROLLBACK` en la conexión antes de repetir el bloque. El arranque normal de la API inicializa las cuentas personales, así que para este ejercicio de consola deja la API apuntando a su propia base.
+
+### Crear y revisar una tarifa de prueba
+
+Este bloque crea el plan Equipo, con una tarifa de 12,50 € por usuario desde el primero y 9,00 € desde el sexto.
+
+```sql
+BEGIN IMMEDIATE;
+
+INSERT INTO tariffs (name, firstUnitCents) VALUES ('Equipo mensual', 1250);
+
+INSERT INTO tariff_tiers (tariffId, fromUser, unitCents)
+VALUES ((SELECT id FROM tariffs WHERE name = 'Equipo mensual'), 6, 900);
+
+INSERT INTO plans (name, tariffId)
+VALUES ('Equipo', (SELECT id FROM tariffs WHERE name = 'Equipo mensual'));
+
+COMMIT;
+```
+
+Para bajar el segundo tramo a 8,50 €, condiciona la edición al precio que acabas de leer. El resultado de `changes()` vale uno si se modificó la fila. Si vale cero, vuelve a consultarla antes de decidir otro cambio.
+
+```sql
+BEGIN IMMEDIATE;
+
+UPDATE tariff_tiers
+SET unitCents = 850
+WHERE tariffId = (SELECT id FROM tariffs WHERE name = 'Equipo mensual')
+  AND fromUser = 6 AND unitCents = 900;
+
+SELECT changes() AS tramosModificados;
+COMMIT;
+```
+
+### Editar un valor con control de concurrencia
+
+En esta base puedes usar `npm run parametro -- tabla clave [clave2] campo valorLeído valorNuevo`. El comando admite las seis tablas del catálogo inicial. Para `tariff_tiers`, las claves son `tariffId` y `fromUser`, en ese orden. Usa punto decimal y comillas para textos con espacios. El código de salida `0` confirma la edición. El `2` indica que el valor ya cambió o que la fila desapareció. El `1` señala un fallo de ejecución o un bloqueo temporal.
+
+### Añadir un país y comprobar su impuesto
+
+El siguiente ejemplo utiliza el yen y un impuesto **ficticio** del 12,5 %. Crea la moneda antes de asociarla a un país y selecciona un validador fiscal implementado.
+
+```sql
+BEGIN IMMEDIATE;
+
+INSERT INTO currencies (code, name, minorUnits) VALUES ('JPY', 'Yen', 0);
+INSERT INTO countries (code, name, currencyCode, taxRate, taxIdScheme)
+VALUES ('JP', 'Japón', 'JPY', 0.125, 'ALPHANUMERIC');
+
+COMMIT;
+```
+
+En la terminal del ejercicio, cambia el tipo al 15 % y comprueba el resultado en el cliente SQLite.
+
+```sh
+npm run parametro -- countries JP taxRate 0.125 0.15
+```
+
+```sql
+SELECT c.code, c.name, m.code AS moneda, m.minorUnits, c.taxRate, v.code AS validador
+FROM countries AS c
+JOIN currencies AS m ON m.code = c.currencyCode
+JOIN tax_id_schemes AS v ON v.code = c.taxIdScheme
+WHERE c.code = 'JP';
+```
+
+La consulta debe devolver el país `JP`, la moneda `JPY`, cero decimales, el impuesto `0.15` y el validador `ALPHANUMERIC`. [Ejemplo equivalente en el panel para planes y tarifas](parametria.md#añadir-un-plan-con-su-propia-tarifa)

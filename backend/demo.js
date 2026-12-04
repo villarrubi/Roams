@@ -26,13 +26,13 @@ async function runDemo() {
   } finally {
     store.close();
   }
-  const api = startServer(database);
+  const api = startServer(database, undefined, { useCensus: false });
   await once(api, 'listening');
   const closed = new Promise((resolve) => api.once('close', resolve));
   try {
     const { preview } = await import('vite');
     const web = await preview({ preview: { host: '127.0.0.1', port: 5183, strictPort: true } });
-    if (api.listening) console.info('Demo de Roams disponible en http://localhost:5183/#/control');
+    if (api.listening) console.info('Demo de Roams disponible en http://localhost:5183/#/clientes');
     await closed;
     await web.close();
   } catch (error) {

@@ -1,5 +1,41 @@
 # Proceso de ingeniería de SaaS-O-Matic
 
+Este registro conserva las decisiones y comprobaciones de cada fase. Las fechas permiten distinguir un diseño anterior del comportamiento de la entrega. [Guías vigentes del servicio](../docs/README.md) · [Especificación y criterios de aceptación](SPECS.md)
+
+### 4 de diciembre de 2026 · Medición de cobertura con SonarQube
+
+En la primera medición, las pruebas comprobaban cómo interpretar la respuesta del censo. Quedaba por verificar qué ocurría durante la conexión. Se añadió una prueba que ejecuta el cliente HTTPS de la aplicación contra un servidor local con autenticación mutua. Comprueba el destino y el mensaje enviados para cada tipo de certificado, así como la gestión de errores de conexión y lectura. Acepta una respuesta válida de exactamente 64 KiB y rechaza la misma respuesta con un byte más. Se eligió `node-forge` como dependencia de desarrollo para generar en cada ejecución el certificado y el PKCS#12 de prueba. [Prueba del servicio censal](../tests/aeat-census.test.js) · [Generación de certificados temporales](../tests/fixtures/census-certificate.js)
+
+Las dos mediciones se realizaron en Windows con SonarQube Community Build `26.12.0.136340` y SonarScanner CLI `8.5.0.16571`. Para comparar los resultados se mantuvieron la misma referencia, el alcance y los perfiles de calidad.
+
+1. Se analizó la revisión `e690272` y se fijó ese análisis como referencia del código nuevo en la rama `main` mediante `SPECIFIC_ANALYSIS`. Cada medición comparó con esa referencia una copia que incluía los cambios locales de la entrega.
+2. En una copia de pruebas se instrumentaron con Istanbul los módulos JavaScript de `backend/`, `frontend/` y `shared/`. Se reunieron las ejecuciones de Node.js y de Chromium en un informe LCOV, incluidos los módulos con cero ejecuciones.
+3. SonarScanner analizó el código original e importó el LCOV. La cobertura de Sonar combina líneas y condiciones. En ambas mediciones había 111 líneas nuevas o modificadas que se podían cubrir.
+
+Para repetir el análisis en una instancia propia, selecciona el proyecto y la referencia de código nuevo, sitúa el LCOV combinado en la ruta indicada y ejecuta `sonar-scanner` desde la raíz de la copia que quieres medir. Estas son las propiedades de alcance y cobertura empleadas en la entrega.
+
+```properties
+sonar.sources=backend,frontend,shared,vite.config.js,playwright.config.js,.github/workflows
+sonar.tests=tests
+sonar.javascript.lcov.reportPaths=../coverage/lcov.info
+```
+
+GitHub Actions ejecuta `npm run check` en los envíos y las solicitudes de cambio. El análisis de SonarQube se ejecutó por separado en una instancia local temporal. La guía de operación conserva ambos informes y los umbrales aplicados. [Flujo de integración continua](../.github/workflows/calidad.yml) · [Resultados de SonarQube](../docs/operacion-y-pruebas.md#resultado-de-sonarqube)
+
+### 4 de diciembre de 2026 · Control de los NIF personales K, L y M
+
+La guía censal admite letras intermedias y la nota técnica describe el cálculo sobre cifras. El responsable del proyecto eligió la consulta censal para la variante alfanumérica. La API se identifica con un certificado de cliente y envía el NIF y los apellidos y nombre al puerto VNifV2 correspondiente. Espera la respuesta antes de abrir la transacción y vuelve a comprobar los permisos y los datos dentro de la escritura. El nombre usado para la consulta queda fuera de SQLite. [Fuentes y alcance](SPECS.md#cobertura-de-los-nif-personales-k-l-y-m)
+
+### 4 de diciembre de 2026 · Manuales de entrega al cliente
+
+El recorrido comercial reúne las tareas que se hacen en pantalla. El contrato HTTP conserva los ejemplos de integración y el modelo UML explica la transacción de guardado. La guía de operación reúne los procedimientos que requieren acceso al servidor. El informe de seguridad conserva los resultados y los asuntos pendientes en destino, con un anexo que documenta el método y las revisiones anteriores. [Guía comercial](../docs/casos-de-uso.md) · [Operación](../docs/operacion-y-pruebas.md) · [Evidencias de seguridad](evidencias-de-seguridad.md)
+
+### 4 de diciembre de 2026 · Revisión de la documentación de entrega
+
+Las guías de uso describen ahora el arranque con cuentas personales, la confirmación de cambios desde Control y el esquema 12. Se conserva el ejercicio del editor condicional para una base de pruebas sin cuentas. El registro mantiene las decisiones y resultados de cada fase, incluidos los diseños de acceso anteriores. [Recorrido por HTTP](../docs/api.md#reproducir-el-presupuesto-por-http) · [Parametría](../docs/parametria.md) · [Ensayo de entrega](../docs/auditoria-seguridad.md#ensayo-de-entrega-y-recuperación)
+
+En un clon local de `e690272` con datos desechables se ejecutaron `npm ci`, el arranque de la demo y el de desarrollo. En desarrollo se activó la cuenta comercial desde la consola. El ejemplo PowerShell recuperó en ambos modos los mismos importes del historial: 14.000 céntimos de base, 2.800 de impuesto y 16.800 de total. En Chromium se abrió la ficha desde el directorio de la demo. Los bloques SQL de parametría y la edición condicional también se ejecutaron sobre una base de pruebas del esquema 12.
+
 ### 4 de diciembre de 2026 · Recuperación en otra máquina
 
 Se eligió el formato age con destinatario público para que el servicio pueda crear copias sin guardar la identidad que las descifra. La API de copia de SQLite incluye las transacciones confirmadas en WAL. La consola verifica la cadena de la instantánea, cifra por flujo una cabecera con la configuración protegida y el contenido de SQLite, y elimina la instantánea temporal privada. La clave HMAC se lee con la identidad del servicio y viaja dentro del cifrado.
@@ -146,7 +182,7 @@ Fijé la ejecución local como alcance de esta entrega y pedí dejar claro cómo
 
 Después de pasar las tarifas a la base de datos, pedí protegerlas frente a lecturas sucias y escrituras perdidas. Quería que un comercial solo pudiera consultar precios confirmados y que, si dos operadores leían la misma tarifa, el segundo en guardar supiera que el primero ya la había cambiado.
 
-**Implementación de Codex.** Codex activó el diario WAL de SQLite para que cada consulta del catálogo o de una ficha vea una instantánea de los datos confirmados. Para editar la parametría añadió control optimista por campo. La misma sentencia que guarda el valor nuevo comprueba que el anterior coincide con el que leyó el operador. La API ya reservaba el turno de escritura con `BEGIN IMMEDIATE` antes de calcular y guardar un presupuesto. Si se agotan los cinco segundos de espera, ahora devuelve `503` para que el cliente pueda reintentar. [Aislamiento y concurrencia](../docs/base-de-datos.md#aislamiento-y-concurrencia) · [Edición de parámetros](../docs/parametria.md#editar-un-valor-con-control-de-concurrencia)
+**Implementación de Codex.** Codex activó el diario WAL de SQLite para que cada consulta del catálogo o de una ficha vea una instantánea de los datos confirmados. Para editar la parametría añadió control optimista por campo. La misma sentencia que guarda el valor nuevo comprueba que el anterior coincide con el que leyó el operador. La API ya reservaba el turno de escritura con `BEGIN IMMEDIATE` antes de calcular y guardar un presupuesto. Si se agotan los cinco segundos de espera, ahora devuelve `503` para que el cliente pueda reintentar. [Aislamiento y concurrencia](../docs/base-de-datos.md#aislamiento-y-concurrencia) · [Edición de parámetros](../docs/base-de-datos.md#editar-un-valor-con-control-de-concurrencia)
 
 **Resultado comprobado.** Codex ejecutó dos procesos que partían de un precio de 8,00 €. Uno intentó fijarlo en 8,50 € y el otro en 9,00 €. Solo se guardó el primer cambio confirmado y el segundo proceso recibió un conflicto. Otra prueba verificó que una consulta en curso seguía viendo los precios y planes iniciales aunque un escritor confirmara cambios entre dos lecturas. [Pruebas reproducibles](../tests/concurrency.test.js) · [Ejecución en GitHub Actions](https://github.com/villarrubi/Roams/actions/runs/47202608427)
 
@@ -156,7 +192,7 @@ Al revisar la guía se planteó desarrollar mejor los casos de uso. Se tomó com
 
 Se reprodujo la revisión del plan Equipo en una SQLite temporal con el SQL de la guía de parametría. Con siete usuarios, el intento de guardar la base anterior recibió `409`, el historial conservó los 96,60 € y el guardado con la nueva base devolvió 95,40 €. Pasaron las 22 pruebas de Node.js y los 11 recorridos de Playwright de `npm run check`.
 
-Una segunda revisión pidió explicar cómo colaboran las clases detrás de cada caso. Se siguieron las llamadas desde los eventos del formulario hasta las sentencias de SQLite. El mapa de colaboración distingue las clases de los módulos y del objeto que crea `openStore`. La secuencia de CU-05 sitúa la comparación con `expectedQuote` dentro de la transacción, porque un cambio entre la lectura del precio y el guardado afecta al importe que el comercial puede confirmar. [Mapa de colaboración](../docs/arquitectura.md#quién-llama-a-quién) · [Secuencia de CU-05](../docs/casos-de-uso.md#del-formulario-a-la-transacción)
+Una segunda revisión pidió explicar cómo colaboran las clases detrás de cada caso. Se siguieron las llamadas desde los eventos del formulario hasta las sentencias de SQLite. El mapa de colaboración distingue las clases de los módulos y del objeto que crea `openStore`. La secuencia de CU-05 sitúa la comparación con `expectedQuote` dentro de la transacción, porque un cambio entre la lectura del precio y el guardado afecta al importe que el comercial puede confirmar. [Mapa de colaboración](../docs/arquitectura.md#quién-llama-a-quién) · [Secuencia de CU-05](../docs/modelo-uml.md#secuencia-y-contrato-de-guardado)
 
 Para comprobar dónde se dispara el conflicto, se enviaron peticiones HTTP a la API con una SQLite de prueba. Con 15 usuarios, editar el tramo del usuario 51 permitió guardar los 168 €. Subir de 8 € a 8,50 € el tramo del usuario 11 produjo un `409` al enviar la base antigua. La consulta de la ficha recuperó el presupuesto original y la confirmación de la base revisada guardó un total de 171 €.
 
@@ -174,13 +210,13 @@ El directorio, el alta y el simulador comparten una cabecera con acceso a la car
 
 Las rutas de administración exigen una sesión que expide la API a partir de una clave configurada en el servidor. El navegador mantiene el token en memoria durante la sesión. Las escrituras enlazan los valores a parámetros de SQLite. Los nombres de tabla y columna de las operaciones administrativas proceden de una lista cerrada. El formulario y la API comparten las comprobaciones del correo, el identificador fiscal y los campos de parametría.
 
-Cada edición y borrado comprueba la revisión leída dentro de una transacción de escritura. En una empresa, esa revisión incluye el número de simulaciones para poder confirmar el alcance del borrado. La versión 2 del esquema reserva los identificadores de empresa eliminados y guarda las cotizaciones manuales en una tabla opcional por moneda. Así una ficha antigua no puede asignar presupuestos a otra empresa y los cambios de divisa conservan los importes históricos en euros. [Acceso al panel](../README.md#panel-de-administración) · [Pruebas de administración](../tests/admin.test.js)
+Cada edición y borrado comprueba la revisión leída dentro de una transacción de escritura. En una empresa, esa revisión incluye el número de simulaciones para poder confirmar el alcance del borrado. La versión 2 del esquema reserva los identificadores de empresa eliminados y guarda las cotizaciones manuales en una tabla opcional por moneda. Así una ficha antigua no puede asignar presupuestos a otra empresa y los cambios de divisa conservan los importes históricos en euros. [Acceso al panel](../docs/cuentas-y-acceso.md#administrar-el-equipo) · [Pruebas de administración](../tests/admin.test.js)
 
 ### Custodia de la clave de administración
 
 La credencial se configura desde una terminal con entrada oculta. Cada rotación genera una sal aleatoria de 16 bytes y un verificador scrypt con N = 32768, r = 8 y p = 3. En Windows, DPAPI cifra el verificador con la cuenta del usuario y una ACL privada protege su carpeta. Su ubicación depende del perfil del usuario y de la ruta absoluta de la base para aislar las credenciales de las distintas instancias.
 
-Un PIN de seis cifras se admite para las pruebas locales. La API comprueba la dirección del cliente, el host y el origen del navegador en las rutas administrativas con PIN. El cálculo asíncrono de scrypt limita las verificaciones simultáneas y cada intento en curso cuenta para el límite de acceso. [Configuración del panel](../README.md#panel-de-administración)
+Un PIN de seis cifras se admite para las pruebas locales. La API comprueba la dirección del cliente, el host y el origen del navegador en las rutas administrativas con PIN. El cálculo asíncrono de scrypt limita las verificaciones simultáneas y cada intento en curso cuenta para el límite de acceso. [Configuración del panel](../docs/cuentas-y-acceso.md#administrar-el-equipo)
 
 ### Consulta del historial de auditoría
 
@@ -243,4 +279,4 @@ La verificación de auditoría en caché se asocia a la versión de los datos y 
 
 Se eligió WebAuthn para que el dispositivo firme un reto del dominio del panel y su clave privada permanezca bajo el control del titular. El registro inicial exige la contraseña y una invitación de consola de 32 bytes aleatorios. SQLite conserva su huella y rechaza el código cuando hayan pasado 15 minutos. La tabla del esquema 12 separa las llaves activas de las credenciales de las firmas históricas. Las migraciones comienzan con la tabla vacía.
 
-Los retos son de un solo uso, caducan en dos minutos y quedan vinculados a la cuenta y a su generación. Para confirmar una escritura también se vinculan a la sesión y a la huella de la operación. Se comprueban origen, dominio, verificación del usuario y contador del autenticador. La primera sesión requiere una firma tras registrar la llave. La verificación vuelve a leer la identidad y el factor dentro de la transacción que confirma el contador o la vinculación. La reposición exige acceso a la consola del servidor y revoca las sesiones. Un cambio de contraseña por correo conserva la llave. [Verificación WebAuthn](https://simplewebauthn.dev/docs/packages/server) · [Operación del panel](../README.md#segundo-factor-de-administración)
+Los retos son de un solo uso, caducan en dos minutos y quedan vinculados a la cuenta y a su generación. Para confirmar una escritura también se vinculan a la sesión y a la huella de la operación. Se comprueban origen, dominio, verificación del usuario y contador del autenticador. La primera sesión requiere una firma tras registrar la llave. La verificación vuelve a leer la identidad y el factor dentro de la transacción que confirma el contador o la vinculación. La reposición exige acceso a la consola del servidor y revoca las sesiones. Un cambio de contraseña por correo conserva la llave. [Verificación WebAuthn](https://simplewebauthn.dev/docs/packages/server) · [Operación del panel](../docs/cuentas-y-acceso.md#segundo-factor-de-administración)

@@ -208,6 +208,9 @@ async function send(
     message = 'La base de datos está ocupada. Reintenta la operación.';
   else if (status === 503 && errors[0]?.field === 'audit')
     message = 'El registro de auditoría no está disponible.';
+  else if (status === 503 && errors[0]?.field === 'census')
+    message =
+      'No se ha podido verificar el NIF con la AEAT. Conserva los datos y consulta al responsable del servicio antes de reintentar.';
   else if (status === 503 && errors[0]?.field === 'access')
     message =
       'El acceso no está disponible. Pide al administrador que revise la configuración de la API.';

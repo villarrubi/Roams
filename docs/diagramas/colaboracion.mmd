@@ -35,10 +35,13 @@ classDiagram
       calculateInvoice(usage, taxRate, tiers)
       convertCents(eurCents, rate, minorUnits)
     }
-    class Validacion["backend/validation.js"] {
+    class Consumo["backend/validation.js"] {
       <<módulo>>
-      readCustomer(body, store)
       readConsumption(body)
+    }
+    class Validacion["shared/customer-validation.js"] {
+      <<módulo>>
+      readCustomer(body, lookup)
     }
     class Fiscal["shared/tax-id.js"] {
       <<módulo>>
@@ -51,7 +54,7 @@ classDiagram
       write(operation)
       addCustomer(customer)
       addSimulation(consumption, taxRate, invoice)
-      history(customerId)
+      historyPage(customerId, page)
     }
     class Conexion["DatabaseSync"] {
       <<clase de Node.js>>
@@ -63,7 +66,9 @@ classDiagram
     Vistas ..> Api : request() por HTTP
     Vistas ..> Dominio : vista previa y divisas
     Api ..> Dominio : cálculo al guardar
-    Api ..> Validacion : lee la petición
+    Api ..> Validacion : valida el alta
+    Vistas ..> Validacion : valida el formulario
+    Api ..> Consumo : lee el consumo
     Api --> Store : recibe el objeto al arrancar
     Validacion ..> Fiscal : verifica el identificador
     Validacion ..> Store : consulta país y plan

@@ -1,6 +1,7 @@
 import { request } from '../api.js';
 import { catalogLookup, customerLimits, readCustomer } from '../../shared/customer-validation.js';
 import { back, clearErrors, displayErrors, escapeHtml, fieldError } from '../ui.js';
+import { bindCensusField, censusField } from './census-field.js';
 
 export function showRegistration(root, signal, { countries, plans }) {
   document.title = 'Nueva empresa · Roams';
@@ -22,6 +23,7 @@ export function showRegistration(root, signal, { countries, plans }) {
       ${countries.map(({ code, name }) => `<option value="${escapeHtml(code)}">${escapeHtml(name)}</option>`).join('')}</select>${fieldError('country')}</label>
       <label>Identificador fiscal<input name="taxId" required spellcheck="false" aria-describedby="taxId-hint taxId-error" />
       <span class="hint" id="taxId-hint"></span>${fieldError('taxId')}</label>
+      ${censusField}
       <label>Correo de contacto<input name="email" type="email" autocomplete="email" required aria-describedby="email-error" />${fieldError('email')}</label>
       <label>Plan<select name="plan" required aria-describedby="plan-error">
       ${plans.map(({ name }) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('')}</select>${fieldError('plan')}</label>
@@ -31,6 +33,7 @@ export function showRegistration(root, signal, { countries, plans }) {
     <button class="button primary" type="submit">Registrar empresa</button></div>
     </form></section>`;
   const form = root.querySelector('form');
+  bindCensusField(form);
   for (const name of ['companyName', 'taxId', 'email'])
     form.elements[name].maxLength = customerLimits[name];
   const button = form.querySelector('button');
