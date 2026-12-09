@@ -10,10 +10,6 @@ UI -> API : GET /admin/data?page=1
 API --> UI : Tarifas con revisión
 O -> UI : Cambiar el precio desde el sexto usuario a 8,50 €
 UI -> API : POST /auth/confirm · contraseña y digest
-opt Cuenta con administración maestra
-  API --> UI : Reto WebAuthn
-  UI -> API : POST /auth/passkey/confirm · firma
-end
 API --> UI : Aprobación de un solo uso
 UI -> API : PUT /admin/tariffs/{id} con If-Match y aprobación
 API -> DB : Abrir transacción y comprobar sesión y revisión
@@ -34,7 +30,7 @@ title CU-07 · Aplicar una revisión sin perder otra edición
 start
 :Abrir la tarifa en Control;
 :Cambiar el precio de un tramo;
-:Confirmar con los factores del rol;
+:Confirmar con la contraseña;
 if (¿Coincide la revisión recibida?) then (sí)
   :Guardar tramos y evento de auditoría;
   :Reabrir la ficha comercial;

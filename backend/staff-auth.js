@@ -6,7 +6,6 @@ import { HttpError } from './http.js';
 import { hashText } from './staff-store.js';
 import { localRequest } from './admin-auth.js';
 import { isDatabaseBusy } from './database.js';
-import { adminPasskeys } from './admin-passkeys.js';
 
 const sessionAge = 30 * 60_000;
 const denied = () => new HttpError(401, 'access', 'La sesión no es válida. Vuelve a entrar.');
@@ -17,7 +16,7 @@ const adminRecoveryRequired = () =>
   new HttpError(
     403,
     'recovery',
-    'Recupera tu contraseña con el enlace del buzón o pide ayuda al operador del servidor. Tu llave seguirá siendo obligatoria.',
+    'Recupera tu contraseña con el enlace del buzón o pide ayuda al operador del servidor.',
   );
 
 function temporaryEntries() {
@@ -65,7 +64,6 @@ export function staffAccess(store, { origin, key }) {
   const sessions = temporaryEntries();
   let pending = 0;
   const approvals = temporaryEntries();
-  const passkeys = adminPasskeys(store, origin, temporaryEntries());
   function current(actor) {
     const account = store.staff.get(actor.login);
     if (
@@ -171,21 +169,19 @@ export function staffAccess(store, { origin, key }) {
   }
   async function login(request, credentials, requestId) {
     const account = await checkPassword(request, credentials, null, requestId);
-    if (account.roles.includes('admin')) {
-      if (account.passwordChangeRequired) throw adminRecoveryRequired();
-      return passkeys.begin(account, { enrollmentCode: credentials.enrollmentCode });
-    }
     let issued;
     try {
       store.write(() => {
         const latest = store.staff.get(account.login);
         if (latest?.generation !== account.generation) throw denied();
-        if (latest.passwordChangeRequired)
+        if (latest.passwordChangeRequired) {
+          if (latest.roles.includes('admin')) throw adminRecoveryRequired();
           throw new HttpError(
             403,
             'passwordChangeRequired',
             'Se han registrado cinco intentos fallidos. Cambia tu contraseña para entrar.',
           );
+        }
         record(account, 'iniciar_sesion', requestId);
         issued = session(account);
       });
@@ -203,30 +199,8 @@ export function staffAccess(store, { origin, key }) {
   }
   async function confirm(request, actor, { password, digest }) {
     if (typeof digest !== 'string' || !/^[a-f0-9]{64}$/.test(digest)) throw invalidApproval();
-    const account = await checkPassword(request, { password }, actor);
-    if (account.roles.includes('admin')) return passkeys.begin(account, { actor, digest });
+    await checkPassword(request, { password }, actor);
     return grantApproval(actor, digest);
-  }
-  async function finishPasskey(body, actor, requestId) {
-    let issued;
-    try {
-      const result = await passkeys.finish(body, actor, (account, digest, registered) => {
-        if (actor) return grantApproval(actor, digest);
-        if (registered) {
-          record(account, 'vincular_llave', requestId);
-          return { registeredAccount: account };
-        }
-        record(account, 'iniciar_sesion', requestId);
-        issued = session(account);
-        return issued;
-      });
-      // Con atestación «none», el primer acceso exige además una firma de la llave recién registrada.
-      if (result.registeredAccount) return passkeys.begin(result.registeredAccount);
-      return result;
-    } catch (error) {
-      if (issued) sessions.get(issued.token, true);
-      throw error;
-    }
   }
   async function changePassword(request, actor, { email, password, newPassword }, requestId) {
     const account = await checkPassword(request, { email, password }, actor, requestId);
@@ -251,7 +225,6 @@ export function staffAccess(store, { origin, key }) {
     record,
     login,
     confirm,
-    finishPasskey,
     changePassword,
     logout(actor, requestId) {
       store.write(() => record(actor, 'cerrar_sesion', requestId));
@@ -264,7 +237,7 @@ export function staffAccess(store, { origin, key }) {
       );
       if (!entry || entry.bearer !== actor.token || entry.digest !== digest)
         throw invalidApproval();
-      return { method: actor.roles.includes('admin') ? 'password+webauthn' : 'password', digest };
+      return { method: 'password', digest };
     },
     async verifySignatures({ count, proofs }) {
       try {

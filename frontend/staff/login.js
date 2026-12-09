@@ -13,7 +13,7 @@ export function showLogin(root, signal, message, credentials) {
     ${message ? `<p class="admin-notice" role="status">${escapeHtml(message)}</p>` : ''}
     <form><label>Correo electrónico<input name="email" type="email" required maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false" ${changeRequired ? 'readonly' : ''}></label>
     <label>${changeRequired ? 'Contraseña actual' : 'Contraseña'}<input type="password" name="password" required maxlength="512" autocomplete="current-password"></label>
-    ${changeRequired ? newPasswordFields : '<div hidden><label>Código de vinculación<input type="password" name="enrollmentCode" maxlength="43" autocomplete="off" spellcheck="false"></label></div>'}
+    ${changeRequired ? newPasswordFields : ''}
     <p class="error" role="alert"></p><button class="button primary" type="submit">${changeRequired ? 'Guardar contraseña' : 'Entrar'}</button>
     ${changeRequired ? '<button class="button secondary" type="button">Volver al acceso</button>' : ''}</form>
     <p><a href="#/recuperar">¿Has olvidado tu contraseña?</a></p></section>`;
@@ -44,14 +44,7 @@ export function showLogin(root, signal, message, credentials) {
         });
         if (!signal.aborted)
           showLogin(root, signal, 'Contraseña actualizada. Entra con tu nueva contraseña.');
-      } else
-        await enter(
-          request,
-          email,
-          password,
-          signal,
-          form.elements.enrollmentCode.value || undefined,
-        );
+      } else await enter(request, email, password, signal);
     } catch (error) {
       if (signal.aborted) return;
       const field = error.field ?? error.errors?.[0]?.field;
@@ -62,10 +55,6 @@ export function showLogin(root, signal, message, credentials) {
         });
       } else {
         alert.textContent = userMessage(error);
-        if (field === 'enrollmentCode' && !changeRequired) {
-          form.elements.enrollmentCode.closest('div').hidden = false;
-          form.elements.enrollmentCode.focus();
-        }
         (form.elements.namedItem(field) ?? form.elements.password).select();
       }
     } finally {

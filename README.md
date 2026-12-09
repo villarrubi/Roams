@@ -15,7 +15,9 @@ npm ci
 npm run demo
 ```
 
-`npm run demo` compila el panel, arranca la API y crea la base SQLite de demostración en el primer arranque. Abre el [Directorio de la demo](http://localhost:5183/#/clientes). Entra con **bruno@roams.com** y la contraseña inicial **bruno**. Las contraseñas de muestra son públicas. Utiliza datos ficticios. Para detener la demo, pulsa **Ctrl+C**. La próxima vez basta con ejecutar `npm run demo` desde la misma carpeta. [Arrancar el frontend y el backend por separado](docs/operacion-y-pruebas.md#arranque-local)
+`npm run demo` compila el panel, arranca la API y crea la base SQLite de demostración en el primer arranque. Abre el [Directorio de la demo](http://localhost:5183/#/clientes). Entra con **bruno@roams.com** y la contraseña inicial **bruno**. Para abrir **Control** como administradora, usa **alba@roams.com** con la contraseña inicial **alba**. Las cuatro cuentas de la demo entran con su correo y contraseña. [Correos y permisos de las cuatro cuentas](docs/cuentas-y-acceso.md#qué-permite-tu-cuenta)
+
+Las contraseñas de muestra son públicas. Utiliza datos ficticios. Para detener la demo, pulsa **Ctrl+C**. La próxima vez basta con ejecutar `npm run demo` desde la misma carpeta. [Arrancar el frontend y el backend por separado](docs/operacion-y-pruebas.md#arranque-local)
 
 ## Primer presupuesto
 

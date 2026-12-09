@@ -6,7 +6,7 @@ Esta especificación permite contrastar la entrega con sus requisitos. Las secci
 
 ## 1. Recorrido del comercial
 
-Con cuentas personales, el comercial entra con su correo y contraseña. El rol `sales` o `admin` da acceso a la cartera. La administración maestra completa además la verificación con llave de acceso.
+Con cuentas personales, el comercial entra con su correo y contraseña. El rol `sales` o `admin` da acceso a la cartera.
 
 1. **Registrar la empresa.** El sistema recoge razón social, identificador fiscal, correo de contacto, país y plan elegido. La API valida los campos y devuelve un identificador de cliente que se usará en las simulaciones.
 2. **Buscar y abrir una ficha.** Desde el dashboard, el comercial busca por nombre de empresa o identificador fiscal. Al seleccionar un resultado ve, en tarjetas adaptables a móvil y escritorio, los datos del cliente y sus simulaciones guardadas. Se distinguen los estados de carga, error, búsqueda sin resultados e historial vacío.
@@ -152,28 +152,28 @@ Cada persona accede por correo y contraseña desde un navegador normal. La API v
 
 Las escrituras administrativas requieren una confirmación de contraseña de un solo uso vinculada a la sesión y a la operación. El cambio y el evento de auditoría se confirman juntos en SQLite. El historial identifica al actor mediante su identificador interno. [Acceso al panel](../docs/cuentas-y-acceso.md#administrar-el-equipo)
 
-Las cuentas con el rol de administración maestra también presentan una llave WebAuthn al entrar y al confirmar cada escritura del panel. Una invitación privada de la consola y la contraseña autorizan el registro inicial. El correo solo restablece la contraseña. La reposición de la llave desde la consola revoca la anterior y las sesiones abiertas. [Activación y reposición](../docs/cuentas-y-acceso.md#segundo-factor-de-administración)
+Todos los roles, incluida la administración maestra, entran con su correo y contraseña. Cada escritura en Control requiere confirmar la operación con la contraseña de la cuenta activa. [Cuentas y acceso](../docs/cuentas-y-acceso.md)
 
 Todos los roles tienen acceso a **Mi perfil**, donde el titular consulta su correo, identificador, roles y permisos efectivos y puede cambiar la contraseña. **Mi actividad** muestra los eventos atribuidos a la cuenta autenticada con búsqueda, filtros y paginación.
 
 El formulario de acceso permite solicitar un enlace por correo. Las direcciones registradas, desconocidas o bloqueadas reciben la misma respuesta pública. El enlace caduca a los 15 minutos y solo sirve para restablecer la contraseña de la cuenta que lo solicitó. En altas, cambios y restablecimientos se exigen entre 16 y 256 caracteres con mayúscula, minúscula, número y símbolo. Una contraseña anterior sigue permitiendo el acceso hasta que se cambie.
 
-Cinco intentos de inicio de sesión con contraseña incorrecta en menos de cinco minutos obligan al titular a cambiarla antes de volver a usar el panel. El recuento pertenece a la cuenta e incluye los fallos recientes aunque haya habido un acceso correcto entre ellos. El titular puede completar el cambio mediante la recuperación por correo. Las cuentas sin administración maestra también pueden completarlo con la contraseña actual. El correo conserva la llave previamente vinculada. Las sesiones previas pierden acceso desde el quinto fallo.
+Cinco intentos de inicio de sesión con contraseña incorrecta en menos de cinco minutos obligan al titular a cambiarla antes de volver a usar el panel. El recuento pertenece a la cuenta e incluye los fallos recientes aunque haya habido un acceso correcto entre ellos. El titular puede completar el cambio mediante la recuperación por correo. Las cuentas sin administración maestra también pueden completarlo con la contraseña actual. Las sesiones previas pierden acceso desde el quinto fallo.
 
 ### Criterios de aceptación del acceso
 
-| Recorrido                                                                                                | Resultado observable                                                                                                |
-| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Consultar la cartera sin sesión y con un rol exclusivamente de auditoría.                                | La API devuelve `401` y `403`, respectivamente. Una cuenta comercial puede abrir la ficha.                          |
-| Cambiar una tarifa desde Control y repetir la escritura con la revisión anterior y una nueva aprobación. | El primer cambio queda registrado con su actor. El segundo devuelve `409` en `revision`.                            |
-| Registrar una llave maestra con invitación de consola y confirmar una edición.                           | El acceso y la edición requieren contraseña y verificación con la llave. La aprobación autoriza una sola operación. |
-| Acumular cinco fallos en una cuenta activa y restablecer su contraseña.                                  | La sesión anterior pierde acceso. La contraseña nueva permite volver a entrar con los factores del rol.             |
+| Recorrido                                                                                                | Resultado observable                                                                                          |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Consultar la cartera sin sesión y con un rol exclusivamente de auditoría.                                | La API devuelve `401` y `403`, respectivamente. Una cuenta comercial puede abrir la ficha.                    |
+| Cambiar una tarifa desde Control y repetir la escritura con la revisión anterior y una nueva aprobación. | El primer cambio queda registrado con su actor. El segundo devuelve `409` en `revision`.                      |
+| Entrar con una cuenta maestra y confirmar una edición.                                                   | El acceso y la confirmación de la edición requieren la contraseña. La aprobación autoriza una sola operación. |
+| Acumular cinco fallos en una cuenta activa y restablecer su contraseña.                                  | La sesión anterior pierde acceso. La contraseña nueva permite volver a entrar.                                |
 
 [Pruebas de acceso y auditoría](../tests/staff.test.js) · [Recorridos de navegador](../tests/e2e/cuentas.spec.js)
 
 ## 10. Criterios de entrega y recuperación
 
-- Un clon vacío de la revisión entregada permite instalar con `npm ci`, pasar `npm run check`, arrancar la aplicación, vincular la primera llave de administración y volver a entrar con ella. El commit contiene las migraciones, las pruebas y el README. Las bases de operación y los secretos del servicio quedan fuera de Git.
+- Un clon vacío de la revisión entregada permite instalar con `npm ci`, pasar `npm run check`, arrancar la aplicación, entrar con el correo y la contraseña de administración. El commit contiene las migraciones, las pruebas y el README. Las bases de operación y los secretos del servicio quedan fuera de Git.
 - Ante la pérdida del equipo se puede recuperar en otra máquina una copia de los clientes, los presupuestos y la clave de auditoría. El operador contrasta una ficha y sus importes, verifica la cadena preexistente y comprueba que puede continuarla desde el nuevo perfil de servicio.
-- En la instalación del cliente, una cuenta con buzón real recibe el enlace, lo abre en el dominio HTTPS previsto, cambia su contraseña y vuelve a entrar con el rol y los factores que le corresponden. La sesión anterior queda revocada y un segundo canje del enlace se rechaza. [Procedimiento de aceptación](../docs/operacion-y-pruebas.md#aceptación-en-la-instalación-del-cliente)
+- En la instalación del cliente, una cuenta con buzón real recibe el enlace, lo abre en el dominio HTTPS previsto, cambia su contraseña y vuelve a entrar con su contraseña nueva y los permisos de su rol. La sesión anterior queda revocada y un segundo canje del enlace se rechaza. [Procedimiento de aceptación](../docs/operacion-y-pruebas.md#aceptación-en-la-instalación-del-cliente)
 - Con el certificado de la organización, un comercial registra un NIF personal español K, L o M con letras intermedias de un titular autorizado y recupera la ficha desde el directorio. [Aceptación de la consulta censal](../docs/operacion-y-pruebas.md#verificación-censal-de-nif-españoles)

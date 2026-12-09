@@ -71,10 +71,9 @@ test('la contraseña corta de demo solo permite acceso local y limita los intent
     });
     const local = staffAccess(store, { key, origin: request.headers.origin });
     const hosted = staffAccess(store, { key, origin: 'https://panel.example.test' });
-    await assert.rejects(
-      local.login(request, body, 'prueba-local'),
-      (e) => e.field === 'enrollmentCode',
-    );
+    const session = await local.login(request, body, 'prueba-local');
+    assert.deepEqual(session.roles, ['admin']);
+    assert.ok(session.token);
     await assert.rejects(hosted.login(request, body, 'dominio'), (e) => e.status === 401);
     await assert.rejects(
       local.login({ ...request, socket: { remoteAddress: '192.0.2.1' } }, body, 'red'),

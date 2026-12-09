@@ -210,7 +210,7 @@ test('caducidad, bloqueo y cambio de roles invalidan el enlace, y un fallo de au
   assert.deepEqual(await redeem(token), invalid);
 });
 
-test('recuperar la contraseña de administración conserva la llave y exige una firma antes de emitir sesión', async (t) => {
+test('una cuenta de administración con llave antigua entra con contraseña y puede recuperarla por correo', async (t) => {
   const messages = [];
   const f = await fixture(t, { send: async (_, url) => messages.push(url) });
   const account = () => f.store.staff.get(f.login);
@@ -218,33 +218,15 @@ test('recuperar la contraseña de administración conserva la llave y exige una 
     f.store.staff.setRoles(f.login, ['admin', 'sales'], `"${account().generation}"`),
   );
   const credentials = { email, password: f.previous };
-  const invite = () => f.store.write(() => f.store.passkeys.invite(account()));
-  const expiredCode = invite();
   f.inspect
-    .prepare('UPDATE admin_passkeys SET expiresAtMs=? WHERE login=?')
-    .run(Date.now(), f.login);
-  assert.equal(
-    (await f.send('login', { ...credentials, enrollmentCode: expiredCode })).data.errors[0].field,
-    'enrollmentCode',
-  );
-  const unused = invite();
-  const code = invite();
-  assert.equal((await f.send('login', { ...credentials, enrollmentCode: unused })).status, 403);
-  const start = await f.send('login', { ...credentials, enrollmentCode: code });
-  assert.equal(start.status, 202);
-  assert.equal(start.data.action, 'register');
-  assert.equal(start.data.token, undefined);
-  const factor = {
-    id: randomBytes(32).toString('base64url'),
-    publicKey: randomBytes(64),
-    counter: 0,
-  };
-  f.store.write(() => assert.ok(f.store.passkeys.enroll(f.login, hashText(code), factor)));
-  const stale = await f.send('passkey/login', { flow: start.data.flow, response: {} });
-  assert.equal(stale.status, 403);
-  assert.equal(stale.data.token, undefined);
+    .prepare('INSERT INTO admin_passkeys(login,credentialId,publicKey) VALUES(?,?,?)')
+    .run(f.login, randomBytes(32).toString('base64url'), randomBytes(64).toString('base64url'));
+  const session = await f.send('login', credentials);
+  assert.equal(session.status, 200);
+  assert.ok(session.data.token);
   for (let i = 0; i < 5; i++) await f.send('login', { email, password: 'incorrecta' });
   const next = password();
+  assert.equal((await f.send('login', credentials)).data.errors[0].field, 'recovery');
   assert.equal(
     (await f.send('required-password', { ...credentials, newPassword: next })).data.errors[0].field,
     'recovery',
@@ -253,23 +235,12 @@ test('recuperar la contraseña de administración conserva la llave y exige una 
   const token = messages[0].split('/').at(-1);
   assert.equal((await f.send('reset-password', { token, newPassword: next })).status, 200);
   const second = await f.send('login', { email, password: next });
-  assert.equal(second.status, 202);
-  assert.equal(second.data.action, 'authenticate');
-  assert.equal(second.data.options.allowCredentials[0].id, factor.id);
-  assert.equal(second.data.token, undefined);
-  assert.equal(
-    (await f.send('passkey/login', { flow: second.data.flow, response: {} })).status,
-    403,
-  );
-  assert.throws(invite, /reponer-llave/);
-  f.store.write(() => f.store.passkeys.invite(account(), true));
-  assert.equal(f.store.passkeys.get(f.login).credentialId, null);
-  assert.equal(
-    (await f.send('login', { email, password: next })).data.errors[0].field,
-    'enrollmentCode',
-  );
+  assert.equal(second.status, 200);
+  assert.deepEqual(second.data.roles, ['admin', 'sales']);
+  assert.ok(second.data.token);
+  assert.notEqual(second.data.token, session.data.token);
   const records = JSON.stringify([f.logs, f.store.audit.page(Number.MAX_SAFE_INTEGER)]);
-  for (const secret of [unused, code, token, f.previous, next])
+  for (const secret of [session.data.token, second.data.token, token, f.previous, next])
     assert.ok(!records.includes(secret));
 });
 

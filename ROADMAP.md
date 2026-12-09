@@ -1,6 +1,6 @@
 # Plan de entrega y seguimiento de SaaS-O-Matic
 
-Este plan conserva los hitos de la entrega inicial y los criterios usados para cerrarlos. Las instrucciones para utilizar el servicio están en el [manual del cliente](docs/README.md). El código entregado incorpora además el catálogo en SQLite, la paginación, las cuentas personales, la auditoría, la llave de administración y la recuperación portátil. [Especificación vigente](ai-workspace/SPECS.md) · [Registro de ingeniería](ai-workspace/proceso-de-ingenieria.md)
+Este plan conserva los hitos de la entrega inicial y los criterios usados para cerrarlos. Las instrucciones para utilizar el servicio están en el [manual del cliente](docs/README.md). El código entregado incorpora además el catálogo en SQLite, la paginación, las cuentas personales, la auditoría y la recuperación portátil. [Especificación vigente](ai-workspace/SPECS.md) · [Registro de ingeniería](ai-workspace/proceso-de-ingenieria.md)
 
 **Aceptación pendiente en la instalación del cliente.** Quedan por comprobar el envío y canje del enlace de recuperación en el dominio y buzón del cliente y un alta censal con el certificado de la organización. El ensayo local y la restauración en otra máquina tienen resultados documentados. [Recorrido de aceptación](docs/operacion-y-pruebas.md#aceptación-en-la-instalación-del-cliente) · [Ensayo de entrega](docs/auditoria-seguridad.md#ensayo-de-entrega-y-recuperación)
 

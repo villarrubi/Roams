@@ -24,15 +24,8 @@ try {
       const { count } = store.read(() => store.audit.verify(config.key));
       console.info(`Cadena íntegra: ${count} eventos.`);
     } else {
-      const linking = ['vincular-llave', 'reponer-llave'].includes(command);
-      if (!linking && !['clave', 'bloquear', 'recuperar', 'asociar'].includes(command))
-        throw new OperatorError(
-          'Usa iniciar, clave, asociar, bloquear, recuperar, vincular-llave, reponer-llave o verificar.',
-        );
-      if (linking && !process.stdout.isTTY)
-        throw new OperatorError(
-          'Abre una terminal interactiva para recibir el código privado de vinculación.',
-        );
+      if (!['clave', 'bloquear', 'recuperar', 'asociar'].includes(command))
+        throw new OperatorError('Usa iniciar, clave, asociar, bloquear, recuperar o verificar.');
       let login = argument;
       if (!login && process.stdin.isTTY) {
         const prompt = createInterface({ input: process.stdin, output: process.stdout });
@@ -55,7 +48,7 @@ try {
               previousVerifier: account.passwordVerifier,
             })
           : null;
-      const result = store.write(() => {
+      store.write(() => {
         store.audit.verify(config.key);
         const actions = {
           clave: () => {
@@ -66,15 +59,11 @@ try {
           recuperar: () => store.staff.recover(login),
           asociar: () => store.staff.setEmail(login, process.argv[4]),
         };
-        const value = linking
-          ? store.passkeys.invite(store.staff.get(login), command === 'reponer-llave')
-          : actions[command]();
-        if (!value) throw new OperatorError('La cuenta ya se encuentra en ese estado.');
+        if (!actions[command]())
+          throw new OperatorError('La cuenta ya se encuentra en ese estado.');
         systemEvent(store, config.key, command, login);
-        return value;
       });
-      if (linking) console.info(`Código privado de vinculación (15 minutos): ${result}`);
-      else console.info('Cuenta actualizada.');
+      console.info('Cuenta actualizada.');
     }
   }
 } catch (error) {

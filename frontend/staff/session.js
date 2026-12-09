@@ -1,5 +1,4 @@
 import { operationText } from '../../shared/staff-policy.js';
-import { finishPasskey } from './passkey.js';
 import { passwordRequirements, readStaffPassword } from '../../shared/password-policy.js';
 
 let identity;
@@ -21,7 +20,6 @@ export function askPassword(change = false, signal) {
     dialog.setAttribute('aria-labelledby', 'password-title');
     dialog.innerHTML = `<form><h2 id="password-title">${change ? 'Cambiar contraseña' : 'Confirmar operación'}</h2>
       <label>Contraseña actual<input name="password" type="password" autocomplete="current-password" maxlength="512" required></label>
-      ${!change && identity?.roles.includes('admin') ? '<p class="hint">Al confirmar, tu dispositivo te pedirá la llave de acceso.</p>' : ''}
       ${change ? `<label>Nueva contraseña<input name="newPassword" type="password" autocomplete="new-password" maxlength="512" required aria-describedby="requirements"></label><p class="hint" id="requirements">${passwordRequirements}</p><p class="error" role="alert"></p>` : ''}
       <div class="form-actions"><button type="button" class="button secondary">Cancelar</button>
       <button class="button primary">${change ? 'Guardar contraseña' : 'Confirmar'}</button></div></form>`;
@@ -61,13 +59,8 @@ export function askPassword(change = false, signal) {
     dialog.showModal();
   });
 }
-export async function enter(send, email, password, signal, enrollmentCode) {
-  let result = await send('/auth/login', { body: { email, password, enrollmentCode }, signal });
-  if (result.action === 'register')
-    result = await finishPasskey(send, '/auth/passkey/login', result, signal);
-  const session = result.flow
-    ? await finishPasskey(send, '/auth/passkey/login', result, signal)
-    : result;
+export async function enter(send, email, password, signal) {
+  const session = await send('/auth/login', { body: { email, password }, signal });
   if (signal.aborted) return;
   identity = session;
   expiry = setTimeout(clearIdentity, session.expiresInMs);
@@ -79,9 +72,6 @@ export async function approve(send, method, path, revision, body, signal, header
     b.toString(16).padStart(2, '0'),
   ).join('');
   const { password } = await askPassword(false, signal);
-  const result = await send('/auth/confirm', { body: { password, digest }, signal, headers });
-  const { approval } = result.flow
-    ? await finishPasskey(send, '/auth/passkey/confirm', result, signal, headers)
-    : result;
+  const { approval } = await send('/auth/confirm', { body: { password, digest }, signal, headers });
   return approval;
 }

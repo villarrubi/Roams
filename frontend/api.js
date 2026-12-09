@@ -95,21 +95,7 @@ function validResult(path, method, data, body) {
       );
     return true;
   }
-  if (
-    ['/auth/login', '/auth/passkey/login', '/auth/confirm'].includes(path) &&
-    data.flow !== undefined
-  ) {
-    return (
-      typeof data.flow === 'string' &&
-      /^[\w-]{43}$/.test(data.flow) &&
-      ['register', 'authenticate'].includes(data.action) &&
-      typeof data.options?.challenge === 'string'
-    );
-  }
-  if (
-    ['/auth/login', '/auth/passkey/login'].includes(path) ||
-    (path === '/admin/session' && method === 'POST')
-  ) {
+  if (path === '/auth/login' || (path === '/admin/session' && method === 'POST')) {
     const validSession =
       typeof data.token === 'string' &&
       /^[\w-]{43}$/.test(data.token) &&
@@ -117,7 +103,7 @@ function validResult(path, method, data, body) {
       data.expiresInMs > 0;
     return validSession && (path === '/admin/session' || validIdentity(data));
   }
-  if (['/auth/confirm', '/auth/passkey/confirm'].includes(path))
+  if (path === '/auth/confirm')
     return typeof data.approval === 'string' && /^[\w-]{43}$/.test(data.approval);
   if (path === '/admin/accounts') return typeof data.login === 'string' && data.login.length > 0;
   if (path === '/customers') return Number.isSafeInteger(data.id) && data.id > 0;

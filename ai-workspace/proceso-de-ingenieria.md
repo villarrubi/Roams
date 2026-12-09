@@ -2,6 +2,10 @@
 
 Este registro conserva las decisiones y comprobaciones de cada fase. Las fechas permiten distinguir un diseño anterior del comportamiento de la entrega. [Guías vigentes del servicio](../docs/README.md) · [Especificación y criterios de aceptación](SPECS.md)
 
+### 9 de diciembre de 2026 · Acceso con contraseña para todos los roles
+
+Para que se puedan probar las cuatro cuentas directamente después del arranque local, se unificó el acceso con correo y contraseña, incluida la administración maestra. La misma regla se aplica a las cuentas existentes y a las que se creen desde Control. Las escrituras administrativas requieren volver a introducir la contraseña para aprobar esa operación concreta. Los eventos nuevos registran el método `password` y se conserva la verificación de firmas históricas. El cambio utiliza el esquema SQLite existente. [Guía de acceso](../docs/cuentas-y-acceso.md)
+
 ### 9 de diciembre de 2026 · Conservar la oferta en la divisa enviada
 
 Roams confirmó el navegador, el arranque local y la comparación manual de consumos. Delegó los planes, los países adicionales y la divisa del presupuesto. Se mantuvieron los tramos del enunciado, los dos planes configurables y los catálogos de España y Francia. [Alcance de las cinco respuestas](SPECS.md#preguntas-para-el-equipo-de-roams)
@@ -291,4 +295,4 @@ La verificación de auditoría en caché se asocia a la versión de los datos y 
 
 Se eligió WebAuthn para que el dispositivo firme un reto del dominio del panel y su clave privada permanezca bajo el control del titular. El registro inicial exige la contraseña y una invitación de consola de 32 bytes aleatorios. SQLite conserva su huella y rechaza el código cuando hayan pasado 15 minutos. La tabla del esquema 12 separa las llaves activas de las credenciales de las firmas históricas. Las migraciones comienzan con la tabla vacía.
 
-Los retos son de un solo uso, caducan en dos minutos y quedan vinculados a la cuenta y a su generación. Para confirmar una escritura también se vinculan a la sesión y a la huella de la operación. Se comprueban origen, dominio, verificación del usuario y contador del autenticador. La primera sesión requiere una firma tras registrar la llave. La verificación vuelve a leer la identidad y el factor dentro de la transacción que confirma el contador o la vinculación. La reposición exige acceso a la consola del servidor y revoca las sesiones. Un cambio de contraseña por correo conserva la llave. [Verificación WebAuthn](https://simplewebauthn.dev/docs/packages/server) · [Operación del panel](../docs/cuentas-y-acceso.md#segundo-factor-de-administración)
+Los retos son de un solo uso, caducan en dos minutos y quedan vinculados a la cuenta y a su generación. Para confirmar una escritura también se vinculan a la sesión y a la huella de la operación. Se comprueban origen, dominio, verificación del usuario y contador del autenticador. La primera sesión requiere una firma tras registrar la llave. La verificación vuelve a leer la identidad y el factor dentro de la transacción que confirma el contador o la vinculación. La reposición exige acceso a la consola del servidor y revoca las sesiones. Un cambio de contraseña por correo conserva la llave. [Verificación WebAuthn](https://simplewebauthn.dev/docs/packages/server)

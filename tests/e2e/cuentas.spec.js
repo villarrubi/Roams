@@ -98,19 +98,6 @@ test('cuatro cuentas entran con correo y contraseña y solo pueden actuar dentro
     const verifier = await makeStaffVerifier(passwords[login]);
     store.write(() => store.staff.setPassword(login, verifier, store.staff.get(login).generation));
   }
-  const code = store.write(() => store.passkeys.invite(store.staff.get('alba.demo')));
-  const cdp = await context.newCDPSession(page);
-  await cdp.send('WebAuthn.enable');
-  await cdp.send('WebAuthn.addVirtualAuthenticator', {
-    options: {
-      protocol: 'ctap2',
-      transport: 'internal',
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
   let api;
   const web = createServer((req, res) => {
     if (req.url.startsWith('/api/')) {
@@ -148,10 +135,8 @@ test('cuatro cuentas entran con correo y contraseña y solo pueden actuar dentro
       headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extra },
       data,
     });
-  const auth = (admin = false) =>
-    page.waitForResponse(
-      (r) => r.url().endsWith(admin ? '/auth/passkey/login' : '/auth/login') && r.status() === 200,
-    );
+  const auth = () =>
+    page.waitForResponse((r) => r.url().endsWith('/auth/login') && r.status() === 200);
   async function approveAs(login) {
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Contraseña actual').fill(passwords[login]);
@@ -191,27 +176,12 @@ test('cuatro cuentas entran con correo y contraseña y solo pueden actuar dentro
       const email = store.staff.get(login).email;
       await page.getByLabel('Correo electrónico').fill(email.toUpperCase());
       await page.getByLabel('Contraseña', { exact: true }).fill(passwords[login]);
-      if (role === 'admin') {
-        await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-        await expect(page.getByRole('alert')).toContainText('código de vinculación');
-        await expect(page.getByRole('link', { name: 'Mi perfil' })).toHaveCount(0);
-        await page.getByLabel('Código de vinculación').fill(code);
-      }
-      const enrolled = auth(role === 'admin');
+      await expect(page.getByLabel('Código de vinculación')).toHaveCount(0);
+      const logged = auth();
       await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-      const response = await enrolled;
+      const response = await logged;
       expect(response.status(), await response.text()).toBe(200);
       const { token } = await response.json();
-      if (role === 'admin') {
-        const replay = await send(
-          '/auth/passkey/login',
-          'POST',
-          null,
-          response.request().postDataJSON(),
-        );
-        expect(replay.status()).toBe(403);
-        expect((await replay.json()).token).toBeUndefined();
-      }
       const signOut = page.getByRole('button', { name: `Salir · ${login}` });
       await expect(signOut).toBeVisible();
       expect(store.staff.get(login).passwordVerifier).not.toContain(passwords[login]);
@@ -273,7 +243,7 @@ test('cuatro cuentas entran con correo y contraseña y solo pueden actuar dentro
         expect(created).toMatchObject({
           actor: login,
           current: { roles: session.roles },
-          confirmation: { method: 'password+webauthn' },
+          confirmation: { method: 'password' },
         });
         expect(created).not.toHaveProperty('digest');
         expect(JSON.stringify(events)).not.toContain(newEmail);
@@ -399,7 +369,7 @@ test('cuatro cuentas entran con correo y contraseña y solo pueden actuar dentro
     await page.reload();
     await page.getByLabel('Correo electrónico').fill('alba@roams.com');
     await page.getByLabel('Contraseña', { exact: true }).fill(passwords['alba.demo']);
-    const logged = auth(true);
+    const logged = auth();
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     const { token } = await (await logged).json();
     await expect(page.getByRole('button', { name: 'Salir · alba.demo' })).toBeVisible();
@@ -428,7 +398,7 @@ test('cuatro cuentas entran con correo y contraseña y solo pueden actuar dentro
         previous: { roles: ['sales'] },
         current: { roles: ['catalog', 'sales'] },
         signed: false,
-        confirmation: { method: 'password+webauthn' },
+        confirmation: { method: 'password' },
       },
     );
     await page.getByRole('button', { name: 'Salir · alba.demo' }).click();

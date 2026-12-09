@@ -209,7 +209,7 @@ test('el límite de acceso devuelve el tiempo restante y admite la credencial de
   assertError(blocked, 429, 'access');
   assert.equal(blocked.retryAfter, '300');
   t.mock.timers.tick(300_000);
-  assertError(await request('/auth/login', credentials), 403, 'enrollmentCode');
+  assert.equal((await request('/auth/login', credentials)).status, 200);
 });
 
 test('el quinto fallo exige una contraseña distinta y bloquea tanto el acceso directo como las sesiones anteriores', async (t) => {

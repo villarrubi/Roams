@@ -46,9 +46,7 @@ export function makeStaffStore(db) {
     const another = db
       .prepare(
         `SELECT 1 FROM staff_accounts a JOIN staff_roles r USING(login) WHERE a.enabled=1 AND r.role='admin'
-        AND a.login<>:login AND (:activated=0 OR a.passwordVerifier IS NOT NULL)
-        AND (NOT EXISTS (SELECT 1 FROM admin_passkeys WHERE login=:login AND credentialId IS NOT NULL)
-        OR EXISTS (SELECT 1 FROM admin_passkeys WHERE login=a.login AND credentialId IS NOT NULL)) LIMIT 1`,
+        AND a.login<>:login AND (:activated=0 OR a.passwordVerifier IS NOT NULL) LIMIT 1`,
       )
       .get({ login: account.login, activated: account.passwordVerifier ? 1 : 0 });
     if (!another)

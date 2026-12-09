@@ -11,7 +11,6 @@ import { initializeDatabase, inTransaction, preparePage } from './database.js';
 import { prepareDatabaseDirectory } from './database-directory.js';
 import { prepareLoginAttempts } from './login-attempts.js';
 import { preparePasswordResets } from './password-reset-store.js';
-import { preparePasskeys } from './passkey-store.js';
 
 function foldName(name) {
   return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -111,7 +110,6 @@ export function openStore(filename) {
     return {
       audit,
       staff: makeStaffStore(db),
-      passkeys: preparePasskeys(db),
       loginAttempts: prepareLoginAttempts(db),
       passwordResets: preparePasswordResets(db),
       read(operation) {

@@ -218,17 +218,6 @@ export function createApi(
         return;
       }
       if (staff) {
-        if (
-          request.method === 'POST' &&
-          ['/auth/passkey/login', '/auth/passkey/confirm'].includes(url?.pathname)
-        ) {
-          const confirm = url.pathname.endsWith('/confirm');
-          operation = confirm ? 'confirmar_operacion' : 'iniciar_sesion';
-          if (confirm) actor = staff.identify(request);
-          const result = await staff.finishPasskey(await readJson(request), actor, requestId);
-          sendJson(response, result.flow ? 202 : 200, result);
-          return;
-        }
         if (request.method === 'POST' && url?.pathname === '/auth/required-password') {
           operation = 'cambiar_contrasena';
           sendJson(
@@ -264,7 +253,7 @@ export function createApi(
           }[url.pathname];
           if (url.pathname === '/auth/login') {
             const result = await staff.login(request, await readJson(request), requestId);
-            sendJson(response, result.flow ? 202 : 200, result);
+            sendJson(response, 200, result);
           } else {
             actor = staff.identify(request);
             if (url.pathname === '/auth/logout') {
@@ -276,7 +265,7 @@ export function createApi(
                 url.pathname === '/auth/confirm'
                   ? await staff.confirm(request, actor, body)
                   : await staff.changePassword(request, actor, body, requestId);
-              sendJson(response, result.flow ? 202 : 200, result);
+              sendJson(response, 200, result);
             }
           }
           return;
