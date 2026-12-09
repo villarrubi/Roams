@@ -14,9 +14,9 @@ API -> DB : historyPage(id, page) · consultar consumo e importes
 DB --> API : Simulaciones por fecha e id descendentes
 API -> DB : Registrar la consulta y confirmar
 API --> UI : 200 · ficha, simulations e historyPage
-UI -> H : Dibujar en la moneda seleccionada
+UI -> H : Mostrar importes guardados y calcular el equivalente actual
 alt Hay simulaciones
-  H --> UI : Fecha, consumo y desglose de cada oferta
+  H --> UI : Fecha, consumo y desglose original en su moneda
 else Historial vacío
   H --> UI : Aún no hay simulaciones guardadas
 end
@@ -31,7 +31,7 @@ if (¿Se pudo cargar la ficha?) then (sí)
   if (¿Hay simulaciones?) then (sí)
     :Mostrar primero las más recientes;
     :Localizar el escenario por fecha y consumo;
-    :Consultar su base, impuesto aplicado y total;
+    :Consultar el desglose en la moneda guardada\ny el cambio aplicado a la oferta en divisa;
   else (no)
     :Mostrar el historial vacío de esa empresa;
   endif
@@ -56,7 +56,7 @@ state "Consulta en la ficha" as F {
   C --> E : fallo al leer la ficha
   E --> C : reintentar
   V --> L : primer guardado confirmado en CU-05
-  L --> L : cambiar moneda / mostrar equivalentes
+  L --> L : cambiar selector / actualizar equivalentes
 }
 [*] --> F
 F --> [*] : cerrar ficha

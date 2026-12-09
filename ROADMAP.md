@@ -2,7 +2,7 @@
 
 Este plan conserva los hitos de la entrega inicial y los criterios usados para cerrarlos. Las instrucciones para utilizar el servicio están en el [manual del cliente](docs/README.md). El código entregado incorpora además el catálogo en SQLite, la paginación, las cuentas personales, la auditoría, la llave de administración y la recuperación portátil. [Especificación vigente](ai-workspace/SPECS.md) · [Registro de ingeniería](ai-workspace/proceso-de-ingenieria.md)
 
-**Aceptación pendiente en la instalación del cliente.** Queda por comprobar el envío de recuperación a un buzón real y el canje del enlace en el dominio HTTPS de destino. El ensayo local y la restauración en otra máquina tienen resultados documentados. [Recorrido de aceptación](docs/operacion-y-pruebas.md#aceptación-en-la-instalación-del-cliente) · [Ensayo de entrega](docs/auditoria-seguridad.md#ensayo-de-entrega-y-recuperación)
+**Aceptación pendiente en la instalación del cliente.** Quedan por comprobar el envío y canje del enlace de recuperación en el dominio y buzón del cliente y un alta censal con el certificado de la organización. El ensayo local y la restauración en otra máquina tienen resultados documentados. [Recorrido de aceptación](docs/operacion-y-pruebas.md#aceptación-en-la-instalación-del-cliente) · [Ensayo de entrega](docs/auditoria-seguridad.md#ensayo-de-entrega-y-recuperación)
 
 ## 1. Cerrar las reglas y el diseño
 
@@ -28,7 +28,7 @@ Este plan conserva los hitos de la entrega inicial y los criterios usados para c
 - [x] Construir el alta con errores por campo y el buscador con estados de carga, error y búsqueda sin coincidencias. Desde cada resultado se debe poder abrir la ficha.
 - [x] Mostrar en tarjetas adaptables los datos del cliente y sus simulaciones, con un mensaje propio cuando el historial esté vacío.
 - [x] Conectar los controles de usuarios, GB de almacenamiento y llamadas estimadas. Actualizar base, impuesto y total al variar los usuarios. Añadir la simulación al historial cuando la API confirme el guardado.
-- [x] Integrar EUR, USD y GBP en la proyección y el historial. Mostrar el presupuesto en EUR durante la carga de tipos. Ante un fallo o una cotización ausente, identificar la conversión afectada, ofrecer reintento y mantener el guardado en EUR.
+- [x] Integrar EUR, USD y GBP en la proyección y el historial. Conservar el desglose y el cambio de la oferta enviada al guardar en otra moneda. Mostrar el presupuesto en EUR durante la carga de tipos. Ante un fallo o una cotización ausente, identificar la conversión afectada, ofrecer reintento y mantener el guardado en EUR.
 - [x] **Cierre de fase.** En móvil y escritorio, registrar una empresa, encontrarla por ambas búsquedas, probar varios consumos y guardar uno. Al reabrir la ficha debe aparecer una sola simulación nueva con el consumo elegido.
 
 ## 4. Verificar y preparar la entrega

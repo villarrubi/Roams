@@ -83,6 +83,14 @@ test('registra, busca por ambas claves, simula en tres divisas y recupera un gua
     baseCents: 14000,
     taxCents: 2800,
     totalCents: 16800,
+    quote: {
+      code: 'USD',
+      minorUnits: 2,
+      unitsPerEuro: 1.1,
+      baseMinor: 15400,
+      taxMinor: 3080,
+      totalMinor: 18480,
+    },
     activeUsers: 15,
     storageGb: 2.5,
     apiCalls: 250,
@@ -92,13 +100,27 @@ test('registra, busca por ambas claves, simula en tres divisas y recupera un gua
   await expect(history).toContainText('184,80');
   await currency.selectOption('GBP');
   await expect(page.locator('#total')).toContainText('142,80');
-  await expect(history).toContainText('142,80');
+  await expect(history.locator('dl').first()).toContainText('184,80');
+  await expect(history).toContainText('Equivalente actual del total: 142,80');
+  await page.route(exchangeUrl, (route) =>
+    route.fulfill({ json: quotes({ USD: 1.25, GBP: 0.85 }) }),
+  );
   await page.reload();
   await expect(history.getByRole('listitem')).toHaveCount(1);
   await expect(history).toContainText('15 usuarios');
   await expect(history).toContainText('2,5 GB');
   await expect(history).toContainText('250 llamadas');
   await expect(history).toContainText('168,00 €');
+  await currency.selectOption('USD');
+  await expect(page.locator('#total')).toContainText('210,00');
+  await expect(history).toContainText('Presupuesto guardado en USD');
+  await expect(history).toContainText('1 EUR = 1,1 USD');
+  await expect(history.locator('dl').first()).toContainText('184,80');
+  await expect(history).toContainText('Equivalente actual del total: 210,00');
+  await page.route(exchangeUrl, (route) => route.abort());
+  await page.reload();
+  await expect(page.locator('option[value=USD]')).toBeDisabled();
+  await expect(history.locator('dl').first()).toContainText('184,80');
   await checkWidth(page);
 });
 

@@ -773,6 +773,11 @@ input[type='range'] {
 .history-amounts dd {
   font-variant-numeric: tabular-nums;
 }
+.history-list summary {
+  color: var(--muted);
+  font-size: 0.88rem;
+  cursor: pointer;
+}
 .history-amounts > div:last-child dd {
   font-weight: 650;
   color: var(--accent);
@@ -852,7 +857,7 @@ input[type='range'] {
   .history-list li {
     flex-wrap: wrap;
   }
-  .history-amounts {
+  .history-list li > div:last-child {
     flex: 1 1 100%;
   }
 }

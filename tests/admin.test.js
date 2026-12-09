@@ -378,7 +378,7 @@ test('la migración desde la versión 1 conserva las empresas y activa las cotiz
     }
     const db = new DatabaseSync(file, { readOnly: true });
     try {
-      assert.equal(db.prepare('PRAGMA user_version').get().user_version, 12);
+      assert.equal(db.prepare('PRAGMA user_version').get().user_version, 13);
       assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
     } finally {
       db.close();

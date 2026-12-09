@@ -42,11 +42,11 @@ else Se necesitan cotizaciones
 end
 opt USD disponible
   C -> UI : Seleccionar USD
-  UI -> FX : formatMoney para cada importe en pantalla
+  UI -> FX : formatMoney para la vista previa y el equivalente actual
   FX -> B : convertCents(16800, 1.10, 2) para el total
   B --> FX : 18480 centavos
   FX --> UI : 184,80 USD
-  UI --> C : Vista previa e historial en USD
+  UI --> C : Vista previa en USD y oferta original en su moneda
 end
 @enduml
 
@@ -59,7 +59,8 @@ start
 :Habilitar las monedas con cotización válida;
 if (¿Está disponible la divisa deseada?) then (sí)
   :Elegir la moneda y convertir desde EUR;
-  :Mostrar base, impuesto y total en la vista previa\ny en cada entrada del historial;
+  :Mostrar base, impuesto y total en la vista previa;
+  :Mantener el desglose guardado de cada oferta\ny ofrecer su equivalente actual si difiere la moneda o el cambio;
 else (no)
   :Indicar qué cotizaciones faltan;
   :Elegir EUR, otra moneda disponible\no Reintentar la consulta;

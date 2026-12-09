@@ -6,7 +6,7 @@ import { prepareAdminData, auditValues, changeAdminData } from './admin-store.js
 import { makeStaffStore } from './staff-store.js';
 import { makeAudit } from './audit.js';
 import { prepareCustomerInsert } from './customer-insert.js';
-import { readCatalog, readPricingTiers, updateCatalogValue } from './catalog.js';
+import { readCatalog, readCatalogRecord, readPricingTiers, updateCatalogValue } from './catalog.js';
 import { initializeDatabase, inTransaction, preparePage } from './database.js';
 import { prepareDatabaseDirectory } from './database-directory.js';
 import { prepareLoginAttempts } from './login-attempts.js';
@@ -15,6 +15,19 @@ import { preparePasskeys } from './passkey-store.js';
 
 function foldName(name) {
   return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+function simulationRecord({
+  code,
+  minorUnits,
+  unitsPerEuro,
+  baseMinor,
+  taxMinor,
+  totalMinor,
+  ...row
+}) {
+  if (code) row.quote = { code, minorUnits, unitsPerEuro, baseMinor, taxMinor, totalMinor };
+  return row;
 }
 
 export function openStore(filename) {
@@ -70,7 +83,9 @@ export function openStore(filename) {
       JOIN simulation_amounts tax ON tax.simulationId = s.id AND tax.kind = 'tax'`;
     const simulationFields = `SELECT s.id, s.customerId, s.createdAt, s.activeUsers, s.storageGb, s.apiCalls, s.taxRate,
              base.amountCents AS baseCents, tax.amountCents AS taxCents,
-             base.amountCents + tax.amountCents AS totalCents ${simulationTables}`;
+             base.amountCents + tax.amountCents AS totalCents,
+             q.code, q.minorUnits, q.unitsPerEuro, q.baseMinor, q.taxMinor, q.totalMinor
+             ${simulationTables} LEFT JOIN simulation_quotes q ON q.simulationId = s.id`;
     const historySql = `${simulationFields} WHERE s.customerId = :customerId ORDER BY s.createdAt DESC, s.id DESC`;
     const history = db.prepare(historySql);
     const historyPage = preparePage(
@@ -86,6 +101,10 @@ export function openStore(filename) {
     const addAmounts = db.prepare(`
       INSERT INTO simulation_amounts (simulationId, kind, amountCents)
       VALUES (?, 'base', ?), (?, 'tax', ?)
+    `);
+    const addQuote = db.prepare(`
+      INSERT INTO simulation_quotes (simulationId, code, minorUnits, unitsPerEuro, baseMinor, taxMinor, totalMinor)
+      VALUES (:simulationId, :code, :minorUnits, :unitsPerEuro, :baseMinor, :taxMinor, :totalMinor)
     `);
 
     const audit = makeAudit(db);
@@ -116,18 +135,23 @@ export function openStore(filename) {
       },
       pricingTiers: (tariffId) => readPricingTiers(db, tariffId),
       country: lookup.country,
+      currency: (code) => readCatalogRecord(db, 'currencies', code),
       plan: lookup.plan,
       addCustomer,
       search: (query) => (query ? search.all({ name: foldName(query), query }) : directory.all()),
       searchPage: (query, page) =>
         query ? matchesPage({ name: foldName(query), query }, page) : directoryPage({}, page),
       getCustomer: (id) => getCustomer.get(id),
-      history: (customerId) => history.all({ customerId }),
-      historyPage: (customerId, page) => historyPage({ customerId }, page),
-      addSimulation({ customerId, activeUsers, storageGb, apiCalls }, taxRate, invoice) {
+      history: (customerId) => history.all({ customerId }).map(simulationRecord),
+      historyPage(customerId, page) {
+        const result = historyPage({ customerId }, page);
+        return { ...result, items: result.items.map(simulationRecord) };
+      },
+      addSimulation({ customerId, activeUsers, storageGb, apiCalls }, taxRate, invoice, quote) {
         const { id } = addSimulation.get(customerId, activeUsers, storageGb, apiCalls, taxRate);
         addAmounts.run(id, invoice.baseCents, id, invoice.taxCents);
-        return getSimulation.get(id);
+        if (quote) addQuote.run({ simulationId: id, ...quote });
+        return simulationRecord(getSimulation.get(id));
       },
       close: () => db.close(),
     };

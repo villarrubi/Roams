@@ -113,11 +113,11 @@ test('una base de versión 8 gana el control de intentos sin cambiar el historia
   try {
     initializeDatabase(db);
     db.exec(
-      "DROP TABLE admin_passkeys; DROP TABLE staff_login_failures; ALTER TABLE staff_accounts DROP COLUMN passwordChangeRequired; DROP TABLE password_reset_requests; DROP TABLE password_reset_tokens; DROP TABLE login_attempts; PRAGMA user_version=8; INSERT INTO audit_entries VALUES(1,'{}','sello anterior')",
+      "DROP TABLE simulation_quotes; DROP TABLE admin_passkeys; DROP TABLE staff_login_failures; ALTER TABLE staff_accounts DROP COLUMN passwordChangeRequired; DROP TABLE password_reset_requests; DROP TABLE password_reset_tokens; DROP TABLE login_attempts; PRAGMA user_version=8; INSERT INTO audit_entries VALUES(1,'{}','sello anterior')",
     );
     const catalog = db.prepare('SELECT * FROM plans ORDER BY id').all();
     initializeDatabase(db);
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 12);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 13);
     assert.equal(db.prepare('SELECT mac FROM audit_entries').get().mac, 'sello anterior');
     assert.deepEqual(db.prepare('SELECT * FROM plans ORDER BY id').all(), catalog);
     assert.equal(db.prepare('SELECT count(*) AS n FROM login_attempts').get().n, 0);
@@ -167,7 +167,10 @@ test('migra una base anterior en disco sin recalcular el historial ni cambiar id
     let previous;
     try {
       installLegacy(old);
-      previous = old.prepare('SELECT * FROM simulations ORDER BY createdAt DESC, id DESC').all();
+      previous = old
+        .prepare('SELECT * FROM simulations ORDER BY createdAt DESC, id DESC')
+        .all()
+        .map((row) => ({ ...row }));
     } finally {
       old.close();
     }
@@ -188,7 +191,7 @@ test('migra una base anterior en disco sin recalcular el historial ni cambiar id
     const db = new DatabaseSync(filename);
     try {
       assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
-      assert.equal(db.prepare('PRAGMA user_version').get().user_version, 12);
+      assert.equal(db.prepare('PRAGMA user_version').get().user_version, 13);
       assert.equal(db.prepare('SELECT COUNT(*) AS n FROM simulation_amounts').get().n, 4);
       db.exec(
         "UPDATE tariffs SET firstUnitCents = 600 WHERE id = 1; UPDATE plans SET name = 'Inicial' WHERE id = 1",

@@ -1,0 +1,15 @@
+CREATE TABLE simulation_quotes (
+  simulationId INTEGER PRIMARY KEY REFERENCES simulations (id) ON DELETE CASCADE,
+  code TEXT NOT NULL CHECK (
+    code GLOB '[A-Z][A-Z][A-Z]'
+    AND code <> 'EUR'
+  ),
+  minorUnits INTEGER NOT NULL CHECK (minorUnits BETWEEN 0 AND 4),
+  unitsPerEuro REAL NOT NULL CHECK (
+    unitsPerEuro > 0
+    AND unitsPerEuro <= 1.7976931348623157e308
+  ),
+  baseMinor INTEGER NOT NULL CHECK (baseMinor BETWEEN 0 AND 9007199254740991),
+  taxMinor INTEGER NOT NULL CHECK (taxMinor BETWEEN 0 AND 9007199254740991),
+  totalMinor INTEGER NOT NULL CHECK (totalMinor BETWEEN 0 AND 9007199254740991)
+) STRICT;

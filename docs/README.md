@@ -4,13 +4,14 @@ Si es tu primera visita, el ejemplo de Taller Boreal te lleva desde el alta de u
 
 ## Usar el panel
 
-| Qué necesitas hacer                                              | Dónde encontrarlo                                                      |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Dar de alta una empresa, buscarla y recuperar una oferta         | [Guía del equipo comercial](casos-de-uso.md)                           |
-| Explicar el precio por tramos, el redondeo o un cambio de divisa | [Cómo se calcula el presupuesto](facturacion.md)                       |
-| Entrar, cambiar la contraseña o recuperar el acceso              | [Cuentas y acceso](cuentas-y-acceso.md)                                |
-| Crear cuentas, cambiar permisos o saber quién modificó un dato   | [Administración del equipo](cuentas-y-acceso.md#administrar-el-equipo) |
-| Actualizar tarifas, planes, impuestos y cotizaciones             | [Gestión del catálogo](parametria.md)                                  |
+| Qué necesitas hacer                                              | Dónde encontrarlo                                                                      |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Dar de alta una empresa, buscarla y recuperar una oferta         | [Guía del equipo comercial](casos-de-uso.md)                                           |
+| Explicar el precio por tramos, el redondeo o un cambio de divisa | [Cómo se calcula el presupuesto](facturacion.md)                                       |
+| Entrar, cambiar la contraseña o recuperar el acceso              | [Cuentas y acceso](cuentas-y-acceso.md)                                                |
+| Crear cuentas, cambiar permisos o saber quién modificó un dato   | [Administración del equipo](cuentas-y-acceso.md#administrar-el-equipo)                 |
+| Actualizar tarifas, planes, impuestos y cotizaciones             | [Gestión del catálogo](parametria.md)                                                  |
+| Añadir un país y elegir el formato de su identificador fiscal    | [Países y validación fiscal](parametria.md#añadir-un-país-con-moneda-y-control-fiscal) |
 
 ## Instalar y mantener el servicio
 

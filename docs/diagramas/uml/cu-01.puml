@@ -7,13 +7,21 @@ start
 |Navegador|
 :Validar los datos con el catálogo de la pantalla;
 if (¿Datos válidos en el formulario?) then (sí)
-  :Enviar los cinco campos mediante POST /customers;
+  :Enviar el alta mediante POST /customers\ncon el nombre del titular si procede;
 else (no)
   :Indicar el campo que se debe corregir;
   stop
 endif
 |API y SQLite|
-:Leer el JSON y abrir\nla transacción de escritura;
+:Leer el JSON;
+if (¿NIF español K/L/M con letras intermedias?) then (sí)
+  :Consultar el NIF y el nombre del titular en la AEAT;
+  if (¿Falta una identificación positiva?) then (sí)
+    :Comunicar el rechazo o la indisponibilidad;
+    stop
+  endif
+endif
+:Abrir la transacción de escritura;
 :Comprobar el país y su esquema,\nel identificador, el correo y el plan;
 if (¿Alta válida?) then (sí)
   :Insertar la empresa con el id del plan\ny confirmar la transacción;

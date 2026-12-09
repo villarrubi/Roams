@@ -201,8 +201,11 @@ export function showSimulator(root, customer, signal, currencies) {
       const values = usage();
       const { baseCents } = calculateInvoice(values, customer.taxRate, customer.pricingTiers);
       const expectedQuote = { baseCents, taxRate: customer.taxRate };
+      const { code, minorUnits } = currencies[currency.selectedIndex];
+      const quoteCurrency =
+        code === 'EUR' ? undefined : { code, minorUnits, unitsPerEuro: rates[code] };
       const saved = await request('/simulations', {
-        body: { customerId: customer.id, ...values, expectedQuote },
+        body: { customerId: customer.id, ...values, expectedQuote, quoteCurrency },
       });
       if (signal.aborted) return;
       resetHistoryRequest();

@@ -22,4 +22,4 @@ El selector de divisa convierte por separado la base, el impuesto y el total. Un
 
 La ficha da prioridad al **cambio manual** si el responsable del catálogo lo ha configurado. Para el resto de las monedas extranjeras usa la cotización disponible de ExchangeRate-API. Si el proveedor falla, EUR y las monedas con un cambio válido siguen disponibles. Puedes reintentar la consulta desde la ficha.
 
-Al volver a consultar un presupuesto en USD, su equivalente puede variar con la cotización. Selecciona EUR para comparar el precio histórico con la oferta original. [Consultar el historial](casos-de-uso.md#recuperar-un-presupuesto-en-otra-visita)
+Al guardar en USD, quedan registrados la moneda, el cambio aplicado y los tres importes que vio el comercial. Si envías la oferta por **184,80 USD** y el cambio sube a 1,25, el presupuesto guardado sigue mostrando **184,80 USD** a 1,10. El equivalente actual de los 168,00 € pasa a **210,00 USD**. Puedes desplegar el equivalente para consultar su desglose. Los presupuestos anteriores a esta función conservan los importes que se registraron en EUR. [Consultar el historial](casos-de-uso.md#recuperar-un-presupuesto-en-otra-visita)

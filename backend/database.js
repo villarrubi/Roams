@@ -2,7 +2,7 @@ import { OperatorError } from '../shared/errors.js';
 import { readFileSync } from 'node:fs';
 
 const SQLITE_BUSY = 5;
-const latestSchemaVersion = 12;
+const latestSchemaVersion = 13;
 
 function sql(name) {
   return readFileSync(new URL(`./sql/${name}.sql`, import.meta.url), 'utf8');
@@ -94,6 +94,7 @@ export function initializeDatabase(db) {
     if (version < 10) db.exec(sql('password-recovery'));
     if (version < 11) db.exec(sql('required-password-change'));
     if (version < 12) db.exec(sql('admin-passkeys'));
+    if (version < 13) db.exec(sql('simulation-quotes'));
     db.exec(`PRAGMA user_version = ${latestSchemaVersion}`);
   });
 }

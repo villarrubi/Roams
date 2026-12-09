@@ -30,7 +30,24 @@ function validAmounts(data) {
     ['baseCents', 'taxCents', 'totalCents'].every(
       (field) => Number.isSafeInteger(data[field]) && data[field] >= 0,
     ) &&
-    data.baseCents + data.taxCents === data.totalCents
+    data.baseCents + data.taxCents === data.totalCents &&
+    (data.quote === undefined || validForeignQuote(data.quote))
+  );
+}
+
+function validForeignQuote(quote) {
+  return (
+    typeof quote?.code === 'string' &&
+    /^[A-Z]{3}$/.test(quote.code) &&
+    quote.code !== 'EUR' &&
+    Number.isInteger(quote.minorUnits) &&
+    quote.minorUnits >= 0 &&
+    quote.minorUnits <= 4 &&
+    Number.isFinite(quote.unitsPerEuro) &&
+    quote.unitsPerEuro > 0 &&
+    ['baseMinor', 'taxMinor', 'totalMinor'].every(
+      (field) => Number.isSafeInteger(quote[field]) && quote[field] >= 0,
+    )
   );
 }
 
@@ -116,6 +133,11 @@ function validResult(path, method, data, body) {
       (!body.expectedQuote ||
         (data.baseCents === body.expectedQuote.baseCents &&
           data.taxRate === body.expectedQuote.taxRate)) &&
+      (body.quoteCurrency
+        ? ['code', 'minorUnits', 'unitsPerEuro'].every(
+            (field) => data.quote?.[field] === body.quoteCurrency[field],
+          )
+        : data.quote === undefined) &&
       validAmounts(data)
     );
   }

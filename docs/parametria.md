@@ -19,7 +19,15 @@ Vuelve a abrir la ficha de prueba e introduce los mismos siete usuarios. Ahora l
 
 En **Control → Países**, elige **Añadir país** e introduce su nombre, el código de país de dos letras, la moneda principal, el impuesto y la validación fiscal. Si falta la moneda, créala primero en **Monedas**. En **Impuesto (%)** escribe el porcentaje aplicable a ese país en tu catálogo. Por ejemplo, para un 20 % introduce `20`.
 
-Selecciona la validación que corresponda a los documentos que vas a admitir. La aplicación incluye el control español de DNI, NIE y NIF, el SIREN francés y un control alfanumérico genérico. Un país con empresas registradas conserva su método de validación mientras existan empresas asociadas.
+En **Validación fiscal**, elige una de estas tres reglas. Pulsa **Guardar cambios** y confirma la operación. Al elegir el país en **Nueva empresa**, el comercial verá la indicación de su regla junto al identificador.
+
+| Opción del panel           | Qué se comprueba                                                                                                                                             |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| DNI, NIE o NIF español     | Formato y carácter de control. En España, los NIF personales K, L o M con letras intermedias requieren además la identificación censal del titular.          |
+| SIREN francés              | Nueve cifras y dígito de control. Por ejemplo, se admite `422 260 208` y se rechaza `422 260 209`.                                                           |
+| Identificador alfanumérico | Letras de A a Z y cifras. Se convierten las minúsculas a mayúsculas y se quitan espacios, puntos y guiones. Tanto `AB12345678` como `A1` cumplen esta regla. |
+
+Si un país exige, por ejemplo, dos letras seguidas de ocho cifras, ese formato exacto requiere incorporar un validador específico a la aplicación. Para elegir otra regla existente, abre **Control → Países → Editar**. Si ya hay empresas asociadas, la API rechaza el cambio para proteger sus identificadores. [Validadores](../shared/tax-id.js) · [Verificación censal y disponibilidad en la demo](operacion-y-pruebas.md#verificación-censal-de-nif-españoles)
 
 ## Configurar una moneda y su cambio
 

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
-import { calculateInvoice } from '../shared/billing.js';
+import { calculateInvoice, convertInvoice } from '../shared/billing.js';
 import { cleanText, readCustomer, readEmail, searchLimit } from '../shared/customer-validation.js';
 import { FieldError, OperatorError } from '../shared/errors.js';
 import { adminAccess, localRequest } from './admin-auth.js';
@@ -57,6 +57,28 @@ function customerWithPricing(store, id) {
   if (!record) throw new HttpError(404, 'customerId', 'El cliente no existe.');
   const { tariffId, ...customer } = record;
   return { ...customer, pricingTiers: store.pricingTiers(tariffId) };
+}
+
+function priceInQuoteCurrency(store, invoice, currency) {
+  if (!currency) return;
+  const { code, minorUnits, unitsPerEuro } = currency;
+  const current = store.currency(code);
+  if (!current)
+    throw new FieldError(
+      'quoteCurrency.code',
+      'Moneda fuera del catálogo. Vuelve a abrir la ficha.',
+    );
+  if (
+    minorUnits !== current.minorUnits ||
+    (current.manualRate != null && unitsPerEuro !== current.manualRate)
+  )
+    throw new HttpError(
+      409,
+      'quoteCurrency',
+      'El cambio manual o los decimales de la moneda han cambiado. Vuelve a abrir la ficha y revisa el presupuesto.',
+    );
+  if (code === 'EUR') return;
+  return convertInvoice(invoice, currency);
 }
 
 function sendJson(response, status, value) {
@@ -455,7 +477,9 @@ export function createApi(
         sendJson(response, 200, detail);
       } else if (request.method === 'POST' && url?.pathname === '/simulations') {
         operation = 'guardar_simulacion';
-        const { expectedQuote, ...consumption } = readConsumption(await readJson(request));
+        const { expectedQuote, quoteCurrency, ...consumption } = readConsumption(
+          await readJson(request),
+        );
         const saved = write(
           () => {
             const { taxRate, pricingTiers } = customerWithPricing(store, consumption.customerId);
@@ -470,7 +494,8 @@ export function createApi(
                 'La tarifa o el impuesto han cambiado. Revisa el presupuesto antes de guardar.',
               );
             }
-            return store.addSimulation(consumption, taxRate, invoice);
+            const quote = priceInQuoteCurrency(store, invoice, quoteCurrency);
+            return store.addSimulation(consumption, taxRate, invoice, quote);
           },
           (row) => ({ target: row.id, resource: 'simulations' }),
         );

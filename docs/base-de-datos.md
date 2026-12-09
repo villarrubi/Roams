@@ -2,7 +2,7 @@
 
 El responsable de datos puede utilizar esta referencia para revisar una migración o cotejar un presupuesto guardado. Para el trabajo diario con precios y planes, utiliza [Gestión del catálogo](parametria.md).
 
-La API abre `data/saas-o-matic.sqlite` al arrancar desde la raíz del proyecto. `DB_PATH` permite elegir otro archivo. El catálogo incluye países, esquemas fiscales, planes, tarifas, tramos, monedas y cambios manuales. Otras tres tablas guardan empresas y presupuestos. `deleted_customer_high_water` conserva el mayor identificador de empresa eliminado. El esquema 12 incluye además las tablas de acceso y auditoría descritas más abajo. [Esquema inicial](../backend/sql/schema.sql) · [Ampliación de la versión 2](../backend/sql/manual-rates.sql)
+La API abre `data/saas-o-matic.sqlite` al arrancar desde la raíz del proyecto. `DB_PATH` permite elegir otro archivo. El catálogo incluye países, esquemas fiscales, planes, tarifas, tramos, monedas y cambios manuales. Otras cuatro tablas guardan empresas, presupuestos y sus importes históricos. `deleted_customer_high_water` conserva el mayor identificador de empresa eliminado. El esquema 13 incluye además las tablas de acceso y auditoría descritas más abajo. [Esquema inicial](../backend/sql/schema.sql) · [Ampliación de la versión 2](../backend/sql/manual-rates.sql)
 
 ## Diagrama entidad-relación
 
@@ -23,6 +23,7 @@ classDiagram
     plans "1" -- "0..N" customers : es elegido por
     customers "1" -- "0..N" simulations : guarda
     simulations "1" -- "0..2" simulation_amounts : desglosa su importe en
+    simulations "1" -- "0..1" simulation_quotes : conserva su oferta en otra moneda
 ```
 
 El número junto a cada tabla indica cuántas de sus filas pueden corresponder a una fila del otro extremo. Por ejemplo, el `1` junto a `customers` significa que cada simulación pertenece a un único cliente. El `0..N` junto a `simulations` significa que un cliente puede tener cero, una o muchas simulaciones.
@@ -45,11 +46,12 @@ El precio de cada franja se aplica hasta el usuario anterior al siguiente umbral
 
 ## Clientes y presupuestos
 
-| Tabla                | Clave primaria       | Datos que dependen de la clave                                                                                                                                                                           |
-| -------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `customers`          | `id`                 | `companyName`, `taxId` como texto normalizado, `email`, `countryCode` → `countries` y `planId` → `plans`. El cliente se identifica internamente por `id`.                                                |
-| `simulations`        | `id`                 | `customerId` → `customers`, instante UTC `createdAt`, `activeUsers` y `apiCalls` enteros, `storageGb` decimal, y `taxRate` efectivamente aplicado al guardar.                                            |
-| `simulation_amounts` | `simulationId, kind` | `simulationId` referencia la simulación. `amountCents` es el importe histórico entero y no negativo en céntimos de euro del concepto `base` o `tax`. La API escribe ambos en la transacción de guardado. |
+| Tabla                | Clave primaria                 | Datos que dependen de la clave                                                                                                                                                                           |
+| -------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `customers`          | `id`                           | `companyName`, `taxId` como texto normalizado, `email`, `countryCode` → `countries` y `planId` → `plans`. El cliente se identifica internamente por `id`.                                                |
+| `simulations`        | `id`                           | `customerId` → `customers`, instante UTC `createdAt`, `activeUsers` y `apiCalls` enteros, `storageGb` decimal, y `taxRate` efectivamente aplicado al guardar.                                            |
+| `simulation_amounts` | `simulationId, kind`           | `simulationId` referencia la simulación. `amountCents` es el importe histórico entero y no negativo en céntimos de euro del concepto `base` o `tax`. La API escribe ambos en la transacción de guardado. |
+| `simulation_quotes`  | `simulationId` → `simulations` | Moneda ofertada, decimales y cambio aplicado. `baseMinor`, `taxMinor` y `totalMinor` se conservan en unidades menores de esa moneda.                                                                     |
 
 La API devuelve `baseCents` y `taxCents` a partir de esos dos importes. `totalCents` es su suma. El historial conserva los importes acordados aunque después cambien la tarifa del plan o el tipo del país. La fecha y el identificador de simulación desempatan el orden del historial, del más reciente al más antiguo.
 
@@ -71,11 +73,11 @@ Cada campo contiene un solo valor. En las tablas con clave compuesta, el dato de
 
 Los nombres de plan y tarifa son claves alternativas únicas en sus respectivas tablas. Las dependencias entre entidades se representan con claves foráneas. A partir de un cliente se puede llegar a su moneda por `countryCode → countries.currencyCode → currencies` y a sus precios por `planId → plans.tariffId → tariffs`. Cada descripción y cada precio se mantiene en la tabla cuya clave lo determina. En cada dependencia funcional no trivial propia de una tabla, el determinante es una clave candidata o una superclave.
 
-El tipo aplicado y los importes históricos son hechos del presupuesto en el instante del guardado. Dos simulaciones del mismo cliente y consumo pueden tener importes distintos si la parametría cambió entre ambas. El total, en cambio, siempre está determinado por la suma de dos importes históricos y se calcula al leer.
+El tipo aplicado y los importes históricos son hechos del presupuesto en el instante del guardado. Dos simulaciones del mismo cliente y consumo pueden tener importes distintos si la parametría cambió entre ambas. El total en euros se calcula al leer. El total ofertado en otra moneda se redondea directamente desde el total en EUR y se guarda como se presentó en pantalla.
 
 ## Creación y migración
 
-Sobre un archivo vacío, el arranque crea el esquema e inserta el catálogo inicial en una transacción. Al abrir una base de la versión anterior, con `customers` y `simulations`, la migración relaciona los clientes con sus países y planes y transfiere el consumo, las fechas, el impuesto aplicado y los importes originales. Se mantienen los identificadores de cliente y de simulación. La versión 2 añade la cotización manual opcional y reserva los identificadores de cliente retirados. La versión 3 añade cuentas, la secuencia de auditoría y su cabecera. La migración conserva empresas, presupuestos y cotizaciones. La versión 4 asocia un correo único a cada cuenta y mantiene el identificador de auditoría independiente del correo. La versión 5 migra el rol anterior a `staff_roles`, con una fila única por cuenta y rol. La versión 6 añade `staff_accounts.passwordVerifier` con la versión de scrypt, la sal y el hash de cada contraseña. Se conservan las asignaciones y la auditoría. La versión 7 crea un índice sobre el actor de los eventos existentes para acelerar el historial personal. La versión 8 indexa las empresas por nombre, país e identificador fiscal y plan, los planes por tarifa y las cuentas con rol maestro. La versión 9 añade las reservas temporales de verificación de contraseña, indexadas por cuenta, origen y caducidad. La versión 10 añade `password_reset_requests` para limitar las solicitudes y `password_reset_tokens` para comprobar los enlaces de un solo uso. Las solicitudes conservan huellas HMAC del correo y del origen de red. Los enlaces guardan su huella, la cuenta, la generación y la caducidad. La versión 11 añade la marca de cambio obligatorio a cada cuenta y los instantes de fallo a `staff_login_failures`. Al migrar, las cuentas empiezan con la marca desactivada. La versión 12 añade `admin_passkeys`. Guarda la huella y la caducidad de la invitación o el identificador, la clave pública y el contador de la llave de administración. La instalación comienza sin llaves vinculadas al nuevo flujo. Tras confirmar la transacción, `PRAGMA user_version` vale `12`. Una referencia anterior que no se pueda resolver o un total histórico que no cuadre con su desglose cancela la migración completa. Los siguientes arranques respetan la parametría del archivo. [Migración](../backend/database.js) · [Mantenimiento de la parametría](parametria.md)
+Sobre un archivo vacío, el arranque crea el esquema e inserta el catálogo inicial en una transacción. Al abrir una base de la versión anterior, con `customers` y `simulations`, la migración relaciona los clientes con sus países y planes y transfiere el consumo, las fechas, el impuesto aplicado y los importes originales. Se mantienen los identificadores de cliente y de simulación. La versión 2 añade la cotización manual opcional y reserva los identificadores de cliente retirados. La versión 3 añade cuentas, la secuencia de auditoría y su cabecera. La migración conserva empresas, presupuestos y cotizaciones. La versión 4 asocia un correo único a cada cuenta y mantiene el identificador de auditoría independiente del correo. La versión 5 migra el rol anterior a `staff_roles`, con una fila única por cuenta y rol. La versión 6 añade `staff_accounts.passwordVerifier` con la versión de scrypt, la sal y el hash de cada contraseña. Se conservan las asignaciones y la auditoría. La versión 7 crea un índice sobre el actor de los eventos existentes para acelerar el historial personal. La versión 8 indexa las empresas por nombre, país e identificador fiscal y plan, los planes por tarifa y las cuentas con rol maestro. La versión 9 añade las reservas temporales de verificación de contraseña, indexadas por cuenta, origen y caducidad. La versión 10 añade `password_reset_requests` para limitar las solicitudes y `password_reset_tokens` para comprobar los enlaces de un solo uso. Las solicitudes conservan huellas HMAC del correo y del origen de red. Los enlaces guardan su huella, la cuenta, la generación y la caducidad. La versión 11 añade la marca de cambio obligatorio a cada cuenta y los instantes de fallo a `staff_login_failures`. Al migrar, las cuentas empiezan con la marca desactivada. La versión 12 añade `admin_passkeys`. Guarda la huella y la caducidad de la invitación o el identificador, la clave pública y el contador de la llave de administración. La instalación comienza sin llaves vinculadas al nuevo flujo. La versión 13 añade `simulation_quotes` para los nuevos presupuestos en moneda extranjera. Los presupuestos anteriores conservan los importes registrados en EUR. Tras confirmar la transacción, `PRAGMA user_version` vale `13`. Una referencia anterior que no se pueda resolver o un total histórico que no cuadre con su desglose cancela la migración completa. Los siguientes arranques respetan la parametría del archivo. [Migración](../backend/database.js) · [Mantenimiento de la parametría](parametria.md)
 
 ## Aislamiento y concurrencia
 
@@ -87,16 +89,18 @@ En Control, la API coteja `If-Match` con la revisión de la fila antes de cambia
 
 ## Consultar el historial de un cliente
 
-En un visor SQLite, sustituye `1` por el identificador de la ficha. La consulta recupera los importes históricos en céntimos, incluso después de una revisión de precios.
+En un visor SQLite, sustituye `1` por el identificador de la ficha. La consulta devuelve los céntimos de euro y, cuando se guardó una oferta en otra moneda, sus decimales, el cambio y los importes en unidades menores de esa moneda. Las columnas de `q` quedan vacías para un presupuesto en euros o anterior al esquema 13.
 
 ```sql
 SELECT c.companyName, s.createdAt, s.activeUsers, s.storageGb, s.apiCalls, s.taxRate,
        b.amountCents AS baseCents, t.amountCents AS taxCents,
-       b.amountCents + t.amountCents AS totalCents
+       b.amountCents + t.amountCents AS totalCents,
+       q.code, q.minorUnits, q.unitsPerEuro, q.baseMinor, q.taxMinor, q.totalMinor
 FROM simulations AS s
 JOIN customers AS c ON c.id = s.customerId
 JOIN simulation_amounts AS b ON b.simulationId = s.id AND b.kind = 'base'
 JOIN simulation_amounts AS t ON t.simulationId = s.id AND t.kind = 'tax'
+LEFT JOIN simulation_quotes AS q ON q.simulationId = s.id
 WHERE c.id = 1
 ORDER BY s.createdAt DESC, s.id DESC;
 ```
@@ -122,7 +126,7 @@ PRAGMA foreign_keys;
 PRAGMA user_version;
 ```
 
-Comprueba que `foreign_keys` devuelve `1` y `user_version`, `12`. Ejecuta las altas siguientes una sola vez. Si una sentencia falla en una transacción, ejecuta `ROLLBACK` en la conexión antes de repetir el bloque. El arranque normal de la API inicializa las cuentas personales, así que para este ejercicio de consola deja la API apuntando a su propia base.
+Comprueba que `foreign_keys` devuelve `1` y `user_version`, `13`. Ejecuta las altas siguientes una sola vez. Si una sentencia falla en una transacción, ejecuta `ROLLBACK` en la conexión antes de repetir el bloque. El arranque normal de la API inicializa las cuentas personales, así que para este ejercicio de consola deja la API apuntando a su propia base.
 
 ### Crear y revisar una tarifa de prueba
 

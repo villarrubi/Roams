@@ -33,6 +33,7 @@ classDiagram
     class Dominio["shared/billing.js"] {
       <<módulo>>
       calculateInvoice(usage, taxRate, tiers)
+      convertInvoice(invoice, currency)
       convertCents(eurCents, rate, minorUnits)
     }
     class Consumo["backend/validation.js"] {
@@ -53,7 +54,7 @@ classDiagram
       read(operation)
       write(operation)
       addCustomer(customer)
-      addSimulation(consumption, taxRate, invoice)
+      addSimulation(consumption, taxRate, invoice, quote)
       historyPage(customerId, page)
     }
     class Conexion["DatabaseSync"] {

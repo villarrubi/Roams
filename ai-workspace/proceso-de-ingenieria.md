@@ -2,6 +2,18 @@
 
 Este registro conserva las decisiones y comprobaciones de cada fase. Las fechas permiten distinguir un diseño anterior del comportamiento de la entrega. [Guías vigentes del servicio](../docs/README.md) · [Especificación y criterios de aceptación](SPECS.md)
 
+### 9 de diciembre de 2026 · Conservar la oferta en la divisa enviada
+
+Roams confirmó el navegador, el arranque local y la comparación manual de consumos. Delegó los planes, los países adicionales y la divisa del presupuesto. Se mantuvieron los tramos del enunciado, los dos planes configurables y los catálogos de España y Francia. [Alcance de las cinco respuestas](SPECS.md#preguntas-para-el-equipo-de-roams)
+
+Al revisar el caso de una oferta enviada en dólares, comprobamos que el historial conservaba los euros pero convertía la cifra en pantalla con el cambio disponible al consultar. Decidimos guardar junto al presupuesto la moneda, sus decimales, el cambio presentado y la base, impuesto y total ya redondeados. La API calcula esos importes y los escribe en la misma transacción de SQLite. La oferta puede leerse incluso si se retira la moneda del catálogo. Para el histórico anterior solo se conocen los euros. [Migración del esquema 13](../backend/sql/simulation-quotes.sql)
+
+El caso de aceptación parte de 168,00 € a 1,10 USD por euro. Tras reabrir la ficha con un cambio de 1,25, el presupuesto debe seguir mostrando 184,80 USD y el equivalente actual debe ser 210,00 USD. Una visita con el proveedor indisponible debe recuperar los mismos 184,80 USD. [Pruebas de API y persistencia](../tests/api.test.js) · [Recorrido en Chromium](../tests/e2e/comercial.spec.js)
+
+Se ejecutó `npm run check` con Node.js 24.19.0. Pasaron formato, lint, las 88 pruebas de Node, la compilación web y los 34 recorridos de Chromium.
+
+En una copia de trabajo aislada se siguió el README con `npm ci` y `npm run demo`. En Chromium, Bruno registró Taller Boreal y recuperó el presupuesto de 168,00 € y la oferta de 184,80 USD al cambio de prueba. Carla añadió un país ficticio con la regla alfanumérica. Al elegirlo después en el alta comercial, el formulario mostró su indicación fiscal. [Demo local](../README.md#demo-local) · [Países y reglas fiscales](../docs/parametria.md#añadir-un-país-con-moneda-y-control-fiscal)
+
 ### 4 de diciembre de 2026 · Medición de cobertura con SonarQube
 
 En la primera medición, las pruebas comprobaban cómo interpretar la respuesta del censo. Quedaba por verificar qué ocurría durante la conexión. Se añadió una prueba que ejecuta el cliente HTTPS de la aplicación contra un servidor local con autenticación mutua. Comprueba el destino y el mensaje enviados para cada tipo de certificado, así como la gestión de errores de conexión y lectura. Acepta una respuesta válida de exactamente 64 KiB y rechaza la misma respuesta con un byte más. Se eligió `node-forge` como dependencia de desarrollo para generar en cada ejecución el certificado y el PKCS#12 de prueba. [Prueba del servicio censal](../tests/aeat-census.test.js) · [Generación de certificados temporales](../tests/fixtures/census-certificate.js)

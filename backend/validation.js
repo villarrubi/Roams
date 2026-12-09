@@ -44,5 +44,31 @@ export function readConsumption(body) {
       );
     }
   }
-  return { customerId, activeUsers, storageGb, apiCalls, expectedQuote };
+  const quoteCurrency = body.quoteCurrency;
+  if (quoteCurrency !== undefined) {
+    if (typeof quoteCurrency?.code !== 'string' || !/^[A-Z]{3}$/.test(quoteCurrency.code))
+      throw new FieldError(
+        'quoteCurrency.code',
+        'Introduce un código de moneda de tres letras mayúsculas.',
+      );
+    if (
+      !Number.isInteger(quoteCurrency.minorUnits) ||
+      quoteCurrency.minorUnits < 0 ||
+      quoteCurrency.minorUnits > 4
+    )
+      throw new FieldError(
+        'quoteCurrency.minorUnits',
+        'Introduce entre cero y cuatro decimales para la moneda.',
+      );
+    if (
+      !Number.isFinite(quoteCurrency.unitsPerEuro) ||
+      quoteCurrency.unitsPerEuro <= 0 ||
+      (quoteCurrency.code === 'EUR' && quoteCurrency.unitsPerEuro !== 1)
+    )
+      throw new FieldError(
+        'quoteCurrency.unitsPerEuro',
+        'Introduce una cotización positiva en unidades por euro. Para EUR el cambio es 1.',
+      );
+  }
+  return { customerId, activeUsers, storageGb, apiCalls, expectedQuote, quoteCurrency };
 }

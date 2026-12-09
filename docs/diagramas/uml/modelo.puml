@@ -56,6 +56,14 @@ class Desglose #EAF2FA {
   impuesto : CéntimosEUR
   /total : CéntimosEUR
 }
+class OfertaEnDivisa #EAF2FA {
+  codigoMoneda : Texto
+  decimales : Entero
+  unidadesPorEuro : Decimal
+  base : UnidadesMenores
+  impuesto : UnidadesMenores
+  total : UnidadesMenores
+}
 
 EmpresaCliente "0..*" -- "1" Plan : contrata
 EmpresaCliente "0..*" -- "1" Pais : tributa en
@@ -66,6 +74,7 @@ Pais "0..*" -- "1" Moneda : usa como principal
 Moneda "1" -- "0..*" Cotizacion : es destino de
 Pais "0..*" -- "1" EsquemaFiscal : valida con
 Simulacion "1" *-- "1" Desglose : fija al guardar
+Simulacion "1" *-- "0..1" OfertaEnDivisa : conserva
 @enduml
 
 @startuml clases-diseno
@@ -81,7 +90,7 @@ class "Objeto devuelto por openStore" as Store <<estructura JS>> {
   +write(operation)
   +getCustomer(id)
   +pricingTiers(tariffId)
-  +addSimulation(consumption, taxRate, invoice)
+  +addSimulation(consumption, taxRate, invoice, quote)
 }
 class DatabaseSync <<node:sqlite>> {
   +prepare(sql) : StatementSync
@@ -231,6 +240,8 @@ Vite -- NodeAPI : HTTP · proxy sin el prefijo /api
 NodeAPI -- DB : node:sqlite
 NodeAPI -- Config : origen y clave de auditoría
 node "Servidor de correo" as Correo <<externo>>
+node "AEAT · VNifV2" as Censo <<externo>>
+NodeAPI -- Censo : HTTPS con certificado · alta censal
 NodeAPI -- Correo : SMTP con TLS · si está configurado
 Browser -- Proveedor : HTTPS · base EUR
 @enduml

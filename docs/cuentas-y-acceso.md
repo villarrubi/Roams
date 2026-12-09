@@ -1,6 +1,6 @@
 # Cuentas y acceso
 
-Abre la dirección del panel facilitada por tu organización. En **Acceso al equipo**, introduce tu correo y contraseña y pulsa **Entrar**. Si la pantalla ofrece **Abrir el acceso de Roams**, sigue ese enlace para usar la dirección registrada. La sesión dura 30 minutos. Al terminar, usa el botón **Salir** de la navegación.
+Abre la dirección del panel facilitada por tu organización. En **Acceso al equipo**, introduce tu correo y contraseña y pulsa **Entrar**. Si la pantalla ofrece **Abrir el acceso de Roams**, sigue ese enlace para usar la dirección registrada. La sesión dura hasta 30 minutos. Al recargar la página o abrir otra pestaña, vuelve a entrar con tu cuenta. Al terminar, usa el botón **Salir** de la navegación.
 
 ## Qué permite tu cuenta
 

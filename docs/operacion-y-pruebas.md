@@ -35,12 +35,12 @@ El dominio, el certificado y el servicio SMTP corresponden a la instalación de 
 
 ## Arrancar y comprobar la conexión
 
-| Qué comprobar                                                        | Resultado esperado y acción si falla                                                                                                                      |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Abre `http://127.0.0.1:3001/auth/mode` en el equipo de la API local. | Devuelve `named: true` y el origen del panel. Si no responde, comprueba el proceso y los valores de `HOST` y `PORT`.                                      |
-| Abre `/api/auth/mode` desde el origen del panel.                     | Devuelve el mismo JSON. Si la API responde directamente pero esta ruta falla, revisa el destino del proxy y que retire el prefijo `/api`.                 |
-| Entra en el panel y consulta el directorio.                          | Un perfil comercial ve el buscador. Si la aplicación pide entrar de nuevo, inicia sesión. Comprueba los roles en **Mi perfil** si la sección no aparece.  |
-| Reinicia la API y recupera una simulación desde una ficha conocida.  | Se conserva su importe en EUR. Si aparece una cartera vacía, comprueba la ruta absoluta de `DB_PATH`, la carpeta de arranque y la identidad del servicio. |
+| Qué comprobar                                                        | Resultado esperado y acción si falla                                                                                                                                                                                                            |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Abre `http://127.0.0.1:3001/auth/mode` en el equipo de la API local. | Devuelve `named: true` y el origen del panel. Si no responde, comprueba el proceso y los valores de `HOST` y `PORT`.                                                                                                                            |
+| Abre `/api/auth/mode` desde el origen del panel.                     | Devuelve el mismo JSON. Si la API responde directamente pero esta ruta falla, revisa el destino del proxy y que retire el prefijo `/api`.                                                                                                       |
+| Entra en el panel y consulta el directorio.                          | Un perfil comercial ve el buscador. Si la aplicación pide entrar de nuevo, inicia sesión. Comprueba los roles en **Mi perfil** si la sección no aparece.                                                                                        |
+| Reinicia la API y recupera una simulación desde una ficha conocida.  | Se recuperan los importes en EUR y, si la oferta se guardó en otra divisa, también el desglose y el cambio enviados. Si aparece una cartera vacía, comprueba la ruta absoluta de `DB_PATH`, la carpeta de arranque y la identidad del servicio. |
 
 Si el panel muestra una referencia de petición, conserva el identificador, la hora y la operación para localizarlos en el registro de la API. Para una integración, la referencia se devuelve en `X-Request-Id`. [Errores de la API](api.md#errores)
 
@@ -132,6 +132,8 @@ Para repetir la verificación de una revisión concreta, usa una copia limpia de
 `npm test` ejecuta la suite de Node. `npm run lint:sql` ejecuta sus pruebas de base de datos por separado. En Linux, `npx playwright install --with-deps chromium` instala también las bibliotecas necesarias. La comprobación incluye formato, lint, pruebas, compilación y recorridos de navegador. Para repetir solo estos últimos tras un cambio de interfaz, ejecuta `npm run build` y después `npm run test:e2e`. Playwright levanta la API de pruebas, la vista previa y el servidor de desarrollo en los puertos 4311, 4312 y 4313. Usa SQLite en memoria y cotizaciones controladas. [Configuración de Playwright](../playwright.config.js) · [Integración continua](../.github/workflows/calidad.yml)
 
 Para repetir solo la consulta censal, ejecuta `node --test tests/aeat-census.test.js`. La prueba genera certificados temporales y conecta con un servidor HTTPS local que exige un certificado de cliente. Puedes ejecutarla con datos ficticios y sin configurar credenciales de la organización. [Comprobar el alta en la instalación del cliente](#verificación-censal-de-nif-españoles)
+
+El 9 de diciembre de 2026, con el esquema 13, `npm run check` pasó formato, lint, las **88 pruebas de Node.js**, la compilación y los **34 recorridos de Chromium**. Las pruebas recuperaron una oferta de 184,80 USD tras cambiar la cotización y al abrir la ficha con el proveedor indisponible. [Caso de aceptación](../ai-workspace/SPECS.md#6-criterios-de-aceptación)
 
 ### Resultado de SonarQube
 

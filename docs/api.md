@@ -81,7 +81,11 @@ La ficha web usa `GET /customers/1?page=1`. En esta variante, `simulations` cont
 
 Opcionalmente, el cliente HTTP puede añadir `"expectedQuote": {"baseCents": 14000, "taxRate": 0.2}` con la vista previa que ha presentado. La API calcula de nuevo la base y el impuesto vigentes. Si al guardar difieren la base o el tipo esperado, devuelve `409` en `pricing` y conserva el historial sin cambios. El frontend usa esta comprobación, actualiza la vista previa y pide volver a guardar. Si se omite `expectedQuote`, el presupuesto se guarda con la parametría vigente.
 
-**Respuesta `201` de ejemplo.** Los identificadores y la fecha se generan al guardar.
+Para una oferta en USD, añade `"quoteCurrency": {"code": "USD", "minorUnits": 2, "unitsPerEuro": 1.1}`. La API comprueba la moneda y los decimales contra el catálogo. Si hay cambio manual, comprueba también la cotización. Una discrepancia en los decimales o el cambio manual devuelve `409` en `quoteCurrency` y requiere actualizar la ficha. Para el cambio automático se usa la cotización que el cliente HTTP presentó al comercial. La API calcula los tres importes en la moneda de la oferta a partir de los euros.
+
+En el ejemplo de 15 usuarios, tanto el `201` como el historial incluirán `"quote": {"code": "USD", "minorUnits": 2, "unitsPerEuro": 1.1, "baseMinor": 15400, "taxMinor": 3080, "totalMinor": 18480}`. Los tres enteros se expresan en unidades menores de la moneda indicada. Omitir `quoteCurrency` guarda en EUR. Las entradas en EUR y las anteriores al esquema 13 devuelven los campos en céntimos de euro del ejemplo siguiente.
+
+**Respuesta `201` en EUR.** Los identificadores y la fecha se generan al guardar.
 
 ```json
 {
@@ -131,7 +135,7 @@ Cualquier cuenta con sesión puede consultar `GET /auth/me` para leer su `login`
 | `countries`  | `code`, `name`, `currencyCode`, `taxRate` (fracción), `taxIdScheme`                                                                   | Catálogo o maestro                                 |
 | `currencies` | `code`, `name`, `minorUnits` (0 a 4), `manualRate` opcional (unidades por EUR). Omitirlo o enviar `null` activa el cambio automático. | Catálogo o maestro                                 |
 
-Crea con `POST /admin/{colección}` y el objeto completo. Actualiza con `PUT /admin/{colección}/{clave}` y el objeto completo. Borra con `DELETE` sobre esa misma ruta, sin cuerpo. La clave es el código para países y monedas y el identificador numérico para las demás colecciones. En `PUT` y `DELETE`, envía la revisión leída entre comillas en la cabecera `If-Match`. La respuesta es `{"ok":true}` con `201` al crear o `200` al editar o borrar. Una revisión obsoleta o una referencia en uso devuelve `409`. El borrado de una empresa elimina también sus simulaciones y sus importes. [Validación de los campos](../shared/admin-validation.js) · [Operaciones de persistencia](../backend/admin-store.js)
+Crea con `POST /admin/{colección}` y el objeto completo. Actualiza con `PUT /admin/{colección}/{clave}` y el objeto completo. Borra con `DELETE` sobre esa misma ruta, sin cuerpo. La clave es el código para países y monedas y el identificador numérico para las demás colecciones. En `PUT` y `DELETE`, envía la revisión leída entre comillas en la cabecera `If-Match`. La respuesta es `{"ok":true}` con `201` al crear o `200` al editar o borrar. Los valores de `taxIdScheme` son `ES_NIF`, `FR_SIREN` y `ALPHANUMERIC`. Cambiar el esquema de un país con empresas registradas devuelve `409` en `taxIdScheme`. Una revisión obsoleta o una referencia en uso también devuelve `409`. El borrado de una empresa elimina también sus simulaciones y sus importes. [Validación de los campos](../shared/admin-validation.js) · [Operaciones de persistencia](../backend/admin-store.js)
 
 ### Cuentas y roles
 
@@ -154,6 +158,7 @@ El servidor HTTP da 10 segundos para recibir las cabeceras y 30 segundos en tota
 | `403`  | Permiso, origen o confirmación insuficientes, o cambio obligatorio de contraseña.                                  | `access`, `origin`, `approval`, `passwordChangeRequired` o `recovery`, entre otros |
 | `404`  | Cliente, registro administrativo, cuenta o ruta inexistente.                                                       | `customerId`, `record`, `account` o `path`                                         |
 | `409`  | La base calculada o el tipo impositivo han cambiado respecto a la vista previa enviada.                            | `pricing`                                                                          |
+| `409`  | Los decimales de la moneda o el cambio manual difieren de los de la oferta enviada.                                | `quoteCurrency`                                                                    |
 | `409`  | Revisión obsoleta, valor único duplicado, dependencia en uso o restricción del último administrador.               | `revision`, `email`, `record`, `roles` u otro campo afectado                       |
 | `413`  | Cuerpo mayor que 64 KiB.                                                                                           | `body`                                                                             |
 | `415`  | Cuerpo que requiere JSON con otro tipo de contenido.                                                               | `body`                                                                             |

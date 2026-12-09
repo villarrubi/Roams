@@ -12,6 +12,11 @@ export function formatMoney(eurCents, currency, rate) {
     if (error.field === 'rate') return `Fuera de rango en ${code}`;
     throw error;
   }
+  return formatMinorAmount(amount, currency);
+}
+
+export function formatMinorAmount(amount, currency) {
+  const { code, minorUnits } = currency;
   if (!formats.has(currency)) {
     formats.set(
       currency,

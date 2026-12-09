@@ -2,12 +2,22 @@
 !include estilo.iuml
 title CU-05 · Guardar el precio que revisó el comercial
 start
-:Enviar un consumo válido, cliente y expectedQuote;
+:Enviar cliente, consumo y expectedQuote;
+:Incluir quoteCurrency si se oferta en otra moneda;
 :Validar la petición;
 if (¿Se obtiene el turno de escritura?) then (sí)
   :Leer tarifa e impuesto y calcular\nel presupuesto dentro de la transacción;
   if (¿Coinciden la base y el tipo?) then (sí)
-    :Insertar consumo, base e impuesto;
+    if (¿Oferta en otra moneda?) then (sí)
+      :Comprobar moneda, decimales y cambio manual si existe;
+      if (¿Condiciones vigentes?) then (sí)
+        :Calcular el desglose ofertado;
+      else (no)
+        :Revertir y mostrar el motivo para revisar la divisa;
+        stop
+      endif
+    endif
+    :Insertar consumo, importes en EUR\ny desglose en divisa si procede;
     if (¿Escritura completa?) then (sí)
       :Confirmar y devolver 201;
       :Añadir al historial la simulación recibida;
@@ -39,6 +49,7 @@ state "Resultado desconocido" as Dudoso
 Lista --> Envio : pulsar Guardar
 Envio --> OK : 201 / añadir al historial
 Envio --> Recarga : 409 en pricing
+Envio --> Error : 409 en quoteCurrency / reabrir ficha
 Recarga --> Revisar : ficha actualizada
 Recarga --> Error : falla la actualización
 Envio --> Error : rechazo o base ocupada

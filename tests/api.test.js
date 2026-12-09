@@ -610,8 +610,15 @@ test('una SQLite reabierta mantiene el historial, el consumo y el impuesto origi
     });
     assert.equal(customer.status, 201);
     const customerId = customer.data.id;
-    const earlier = await first.request('/simulations', { customerId, ...usage });
+    const quoteCurrency = { code: 'USD', minorUnits: 2, unitsPerEuro: 1.1 };
+    const earlier = await first.request('/simulations', { customerId, ...usage, quoteCurrency });
     assert.equal(earlier.status, 201);
+    assert.deepEqual(earlier.data.quote, {
+      ...quoteCurrency,
+      baseMinor: 15400,
+      taxMinor: 3080,
+      totalMinor: 18480,
+    });
     assert.deepEqual(
       [earlier.data.baseCents, earlier.data.taxCents, earlier.data.totalCents],
       [14000, 2800, 16800],
@@ -633,6 +640,7 @@ test('una SQLite reabierta mantiene el historial, el consumo y el impuesto origi
       );
       db.exec('PRAGMA foreign_keys = ON');
       db.prepare('UPDATE countries SET taxRate = ? WHERE code = ?').run(0.25, 'FR');
+      db.exec("DELETE FROM currencies WHERE code = 'USD'");
       assert.throws(
         () =>
           db
@@ -660,6 +668,38 @@ test('una SQLite reabierta mantiene el historial, el consumo y el impuesto origi
     await running?.close();
     directory.remove();
   }
+});
+
+test('el guardado comprueba la moneda y el cambio manual antes de registrar la oferta', async (t) => {
+  const { request, db } = await startFileApi(t);
+  const customerId = (await request('/customers', company)).data.id;
+  const quoteCurrency = { code: 'USD', minorUnits: 2, unitsPerEuro: 1.1 };
+  db.exec("INSERT INTO currency_rates VALUES ('USD', 1.1)");
+  const body = { customerId, ...usage, quoteCurrency };
+  const saved = await request('/simulations', body);
+  assert.equal(saved.status, 201);
+  assert.equal(saved.data.quote.totalMinor, 18634);
+  db.exec("UPDATE currency_rates SET unitsPerEuro = 1.25 WHERE currencyCode = 'USD'");
+  for (const [invalid, status, field] of [
+    [null, 422, 'quoteCurrency.code'],
+    [{ ...quoteCurrency, code: 'ZZZ' }, 422, 'quoteCurrency.code'],
+    [{ ...quoteCurrency, unitsPerEuro: 0 }, 422, 'quoteCurrency.unitsPerEuro'],
+    [{ ...quoteCurrency, code: 'EUR' }, 422, 'quoteCurrency.unitsPerEuro'],
+    [{ ...quoteCurrency, minorUnits: 0.5 }, 422, 'quoteCurrency.minorUnits'],
+    [{ ...quoteCurrency, minorUnits: 3, unitsPerEuro: 1.25 }, 409, 'quoteCurrency'],
+    [quoteCurrency, 409, 'quoteCurrency'],
+    [{ ...quoteCurrency, code: 'GBP', unitsPerEuro: Number.MAX_VALUE }, 422, 'rate'],
+  ]) {
+    assertError(await request('/simulations', { ...body, quoteCurrency: invalid }), status, field);
+  }
+  assert.deepEqual((await request(`/customers/${customerId}?page=1`)).data.simulations, [
+    saved.data,
+  ]);
+  const fresh = await request('/simulations', {
+    ...body,
+    quoteCurrency: { ...quoteCurrency, unitsPerEuro: 1.25 },
+  });
+  assert.equal(fresh.data.quote.totalMinor, 21175);
 });
 
 test('cambios de parametría en SQLite se aplican al catálogo, al alta y a nuevos presupuestos', async (t) => {

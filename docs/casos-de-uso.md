@@ -31,25 +31,26 @@ Las cinco plazas adicionales cuestan 48,00 € al mes con impuesto. Puedes alter
 
 ## Consultar el equivalente en otra moneda
 
-En **Presupuesto mensual**, elige una divisa disponible. La ficha muestra en esa moneda tanto el presupuesto en pantalla como el historial. Con un cambio de ejemplo de 1,10 USD por euro, el presupuesto de 168,00 € equivale a 184,80 USD.
+En **Presupuesto mensual**, elige la divisa en la que vas a enviar la oferta. Con un cambio de 1,10 USD por euro, el presupuesto de 168,00 € equivale a 184,80 USD. Pulsa **Guardar simulación** mientras ves ese importe para conservar la oferta en dólares.
 
-Si falta una cotización, el panel indica las monedas afectadas. Puedes usar **Reintentar**, elegir otra divisa disponible o guardar en EUR. Los importes originales se conservan en euros. [Cómo se aplican los cambios de moneda](facturacion.md#conversión-en-pantalla)
+Si falta una cotización, el panel indica las monedas afectadas. Puedes usar **Reintentar**, elegir otra divisa disponible o guardar en EUR. Las ofertas guardadas se pueden leer en su divisa original incluso cuando falta la cotización del día. [Cómo se aplican los cambios de moneda](facturacion.md#conversión-en-pantalla)
 
 ## Guardar el escenario elegido
 
 Pulsa **Guardar simulación** y espera a que aparezca **Simulación guardada**. La nueva entrada aparece al principio del historial con la fecha, los consumos y los importes.
 
-| Qué ves                                                  | Qué hacer                                                                                                                                                |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Un aviso indica que ha cambiado la tarifa o el impuesto. | Revisa la base y el total actualizados para el mismo consumo. Vuelve a pulsar **Guardar simulación** si aceptas el nuevo importe.                        |
-| La aplicación indica que la base de datos está ocupada.  | Conserva los valores del formulario y vuelve a intentar el guardado cuando el servicio esté disponible.                                                  |
-| Se corta la conexión y falta la confirmación.            | Pulsa **Consultar historial** o reabre la ficha. Comprueba fecha, consumo y total antes de repetir el envío. Cada guardado confirmado añade una entrada. |
+| Qué ves                                                     | Qué hacer                                                                                                                                                |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Un aviso indica que ha cambiado la tarifa o el impuesto.    | Revisa la base y el total actualizados para el mismo consumo. Vuelve a pulsar **Guardar simulación** si aceptas el nuevo importe.                        |
+| Han cambiado los decimales de la moneda o el cambio manual. | Vuelve a abrir la ficha, selecciona la divisa y revisa el nuevo importe antes de guardar.                                                                |
+| La aplicación indica que la base de datos está ocupada.     | Conserva los valores del formulario y vuelve a intentar el guardado cuando el servicio esté disponible.                                                  |
+| Se corta la conexión y falta la confirmación.               | Pulsa **Consultar historial** o reabre la ficha. Comprueba fecha, consumo y total antes de repetir el envío. Cada guardado confirmado añade una entrada. |
 
 ## Recuperar un presupuesto en otra visita
 
 Busca la empresa, abre su ficha y baja a **Historial de simulaciones**. Las entradas aparecen de más reciente a más antigua. Identifica el presupuesto por su fecha y consumo. Con más de 25 entradas, usa **Siguiente** para consultar las anteriores.
 
-Para cotejar el precio que ofreciste, selecciona **EUR**. El historial conserva la base, el impuesto aplicado y el total del día del guardado. La parte superior de la ficha calcula un presupuesto nuevo con los precios vigentes. En otra divisa, el equivalente usa la cotización disponible al consultar la ficha.
+Para cotejar el precio que ofreciste, lee **Presupuesto guardado en** y su desglose. Una oferta guardada en dólares conserva el cambio aplicado y sus importes aunque abras la ficha en euros o falte la cotización del día. Si necesitas compararla con el valor de hoy, elige la moneda en el selector. Cuando la moneda o el cambio difieren, **Equivalente actual del total** permite desplegar la conversión. Las entradas antiguas que solo registraron euros muestran su desglose en EUR.
 
 ## Revisar una tarifa y comprobar su efecto
 

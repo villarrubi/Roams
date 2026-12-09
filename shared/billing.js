@@ -80,3 +80,14 @@ export function convertCents(eurCents, rate, minorUnits = 2) {
   }
   return requireSafeAmount(roundedProduct(eurCents, rate, minorUnits - 2), 'rate');
 }
+
+export function convertInvoice(invoice, { code, minorUnits, unitsPerEuro }) {
+  return {
+    code,
+    minorUnits,
+    unitsPerEuro,
+    baseMinor: convertCents(invoice.baseCents, unitsPerEuro, minorUnits),
+    taxMinor: convertCents(invoice.taxCents, unitsPerEuro, minorUnits),
+    totalMinor: convertCents(invoice.totalCents, unitsPerEuro, minorUnits),
+  };
+}

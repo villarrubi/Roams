@@ -29,7 +29,7 @@ sequenceDiagram
     participant DB as SQLite
 
     UI->>UI: calculateInvoice con los tramos de la ficha
-    UI->>API: POST /simulations · 15 usuarios<br/>expectedQuote de 14.000 céntimos al 20 %
+    UI->>API: POST /simulations · 15 usuarios<br/>expectedQuote y quoteCurrency USD a 1,10
     API->>API: readConsumption valida el cuerpo
     API->>S: write(operación)
     S->>DB: BEGIN IMMEDIATE
@@ -38,13 +38,19 @@ sequenceDiagram
     DB-->>S: Tipo y precios vigentes
     S-->>API: taxRate y pricingTiers
     API->>API: calculateInvoice y comparar base y tipo
-    alt Coinciden con la vista previa
+    opt La base y el tipo coinciden
+        API->>S: Consultar moneda, decimales y cambio manual
+        S-->>API: Configuración vigente de USD
+        API->>API: Contrastar la divisa de la oferta
+    end
+    alt Coinciden el precio y las condiciones de la moneda
         rect rgb(239, 248, 243)
-            API->>S: addSimulation
-            S->>DB: Insertar consumo, base e impuesto
+            API->>API: Calcular los importes en USD
+            API->>S: addSimulation con la oferta en USD
+            S->>DB: Insertar consumo, importes en EUR y oferta en USD
             S->>DB: Recuperar la fila, registrar el evento y confirmar
             S-->>API: Simulación guardada
-            API-->>UI: 201 · totalCents = 16800
+            API-->>UI: 201 · totalCents = 16800 y quote.totalMinor = 18480
             UI->>UI: Añadir el presupuesto al historial
         end
     else Han cambiado la base o el tipo
@@ -57,4 +63,8 @@ sequenceDiagram
             API-->>UI: Tramos, tipo e historial vigentes
             UI->>UI: Recalcular y pedir confirmación
         end
+    else Han cambiado los decimales o el cambio manual
+        S->>DB: ROLLBACK
+        API-->>UI: 409 · quoteCurrency
+        UI->>UI: Indicar que se reabra la ficha para revisar la divisa
     end

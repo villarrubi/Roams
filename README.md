@@ -23,7 +23,9 @@ npm run demo
 2. En **Simulador de consumo**, introduce **15 usuarios**, **2,5 GB** y **250 llamadas**. Con la tarifa inicial y el impuesto francés del ejemplo verás **140,00 € de base, 28,00 € de impuesto y 168,00 € de total mensual**.
 3. Pulsa **Guardar simulación**. Cuando aparezca **Simulación guardada**, vuelve al directorio, busca «Boreal» y abre su ficha. En **Historial de simulaciones** encontrarás la fecha, el consumo y el importe que acabas de guardar.
 
-Para ver ese presupuesto en otra moneda, selecciona USD o GBP en **Presupuesto mensual**. Si falta la cotización, puedes seguir consultando y guardando en EUR. [Cómo se convierte el importe](docs/facturacion.md#conversión-en-pantalla)
+Para enviar la oferta en otra moneda, selecciona USD o GBP en **Presupuesto mensual** antes de guardarla. Si el total es 168,00 € y el cambio es 1,10 USD por euro, el historial conservará los 184,80 USD ofrecidos y el cambio aplicado. Podrás recuperar esa cifra incluso si el proveedor deja de responder. [Cómo se convierte el importe](docs/facturacion.md#conversión-en-pantalla)
+
+Para probar el alta de un país en la demo, entra con **carla@roams.com** y contraseña inicial **carla**. En **Control → Países → Añadir país**, selecciona la moneda, el impuesto y la validación del identificador fiscal. [Formatos disponibles y cambios de regla](docs/parametria.md#añadir-un-país-con-moneda-y-control-fiscal)
 
 ## Guías de la entrega
 
